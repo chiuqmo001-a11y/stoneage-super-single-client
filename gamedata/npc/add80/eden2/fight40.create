@@ -1,0 +1,24 @@
+NPCCREATE
+# 单机：2026-11-27 补原版缺的 NPC：地城古瓜任务（jobdaily 39「小小战士大大志向」，归 4.0）的事件 99、100 由这两位收尾，
+# 原版资料没有他们（fight.create 只有古瓜、汉斯、卡尔夫、伊吉欧、姆罗伊、席巴恩、席思、英嘉）。位置照 17173 攻略：
+# 欧司马在加加村百人道场打完百人后的大厅（3008），雅修在玛丽娜丝渔村 24H 便利商店（2009）。纪元门禁见 world/npcera.go。
+
+{
+name=欧司马
+floorid=3008
+borncenter=28,26,1,1
+dir=6
+createnum=1
+enemy=changeevent|file:add80/eden2/fight/fight-osma
+graphicname=16066
+}
+
+{
+name=雅修
+floorid=2009
+borncenter=25,45,1,1
+dir=6
+createnum=1
+enemy=changeevent|file:add80/eden2/fight/fight-yashu
+graphicname=16053
+}

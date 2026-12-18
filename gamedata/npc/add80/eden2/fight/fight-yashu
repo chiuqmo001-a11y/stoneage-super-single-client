@@ -1,0 +1,36 @@
+# 单机：2026-11-27 补原版缺的 NPC「雅修」（地城古瓜任务 jobdaily 39 的事件 100）。本服资料没有这个参数档，
+# 依 17173 地城任务攻略（鱼村 24H 的厨师雅修卖装尼斯特产的包包，10 万石币，接了任务的人才买得到，登出即消失）补写；
+# 尼斯特产是道具 20167，伊吉欧第二次比武（事件 101）要它与 ENDEV=100。特产包下线会消失，所以买过的人还能再买。
+####渔村２４Ｈ--厨师雅修####
+
+NomalMainMsg:我是厨师雅修，尼斯大陆的好食材，我这里样样都有～～
+
+EventNo:-1
+TYPE:MESSAGE
+EVENT:ITEM=20167
+NomalWindowMsg:特产包已经交给你啦～～\n这包特产放不久，离开这世界就会不见，快带着它和古瓜去找伊吉欧吧！
+EventEnd
+
+EventNo:100
+TYPE:ACCEPT
+EVENT:LV>100&NOWEV=100
+AcceptMsg:你就是带着古瓜的尼斯人吧？姆罗伊跟我提过了～～\n古瓜想带一包尼斯大陆的特产回去，让伊吉欧见识尼斯料理的厉害？\n这些可都是精挑细选的食材，一包要%8d石币，要买吗？
+ThanksMsg1:这包就是尼斯特产，好好收着～～
+ThanksMsg2:特产包放不久，离开这世界就会不见，别在路上耽搁了，快带着古瓜去伊甸园找伊吉欧吧！
+ItemFullMsg:你身上东西太多了，等你整理一下再来找我吧～～
+StoneLessMsg:你的钱好像不够耶～～存够了再来吧！
+DelStone:100000
+GetItem:20167
+EndSetFlg:100
+EventEnd
+
+EventNo:-1
+TYPE:ACCEPT
+EVENT:LV>100&ENDEV=100&ITEM!=20167
+AcceptMsg:特产包不见了？离开这世界它就会坏掉的呀～～\n要再买一包吗？一样是%8d石币。
+ThanksMsg1:这次可要收好呀～～
+ItemFullMsg:你身上东西太多了，等你整理一下再来找我吧～～
+StoneLessMsg:你的钱好像不够耶～～存够了再来吧！
+DelStone:100000
+GetItem:20167
+EventEnd

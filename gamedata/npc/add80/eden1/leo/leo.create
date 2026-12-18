@@ -1,0 +1,16 @@
+NPCCREATE
+# 单机补的，原版资料没有这个 NPC（2026-11-27）：官方 3.0 任务「捉迷藏的里奥」（17173 sa30_02，jobdaily 76）。
+# gamedata 里只有道具 里奥的愿藏娃娃 1/10～9/10（itemset6 2719～2727）和各村路人提到他「爱玩躲迷藏」，没有他本人。
+# 出处：17173 3.0 任务攻略第 2 页；考据见 reports/考据_里奥_2026-11-27.md。
+# 出生在第 1 个躲藏点 北岛 (215,92)（卡坦村外左方）；移动靠对话档里的 NpcWarp（全服共用，每次成功对话换下一点，15 点走完回第 1 点，
+# 表从第 2 点排起、第 1 点放最后，所以第一次对话他会去第 2 点）。形象借自 genout/manmoshall.create 的「男孩子」（16009）。
+# 纪元门禁：晋级 3.0–4.0（Era40）后才看得到，见 world/npcera.go。
+{
+name=里奥
+floorid=100
+borncenter=215,92,1,1
+dir=4
+createnum=1
+enemy=changeevent|file:add80/eden1/leo/leo_talk
+graphicname=16009
+}
