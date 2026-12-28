@@ -16,7 +16,8 @@
     body.assa-open .stage { width: min(calc(100vw - var(--assa-reserve, 464px) - 48px), calc(100dvh * 4 / 3)); }
   }
   /* 两张画布的像素数由脚本跟着显示大小设定（ui.ts fitView / fitOverlay），一般不会再被浏览器缩放 */
-  .stage canvas { display: block; width: 100%; aspect-ratio: 4 / 3; outline: none; }
+  .stage canvas { display: block; width: 100%; aspect-ratio: 4 / 3; outline: none;
+    touch-action: none; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
   #overlay { position: absolute; inset: 0; pointer-events: none; }
   /* ?debug 的数据：独立一层盖在画面上面，自带深色底，不会被游戏的字和图盖住 */
   #hud { position: fixed; left: 4px; bottom: 2px; z-index: 10; color: #d0d2da; font-size: 12px; line-height: 16px; white-space: pre;

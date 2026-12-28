@@ -52,8 +52,8 @@ export class Mouse {
   attach(canvas: HTMLCanvasElement) {
     // 滚轮只绑在游戏画布上，避免滚动右侧 ASSA 面板时顺带滚到游戏聊天栏
     canvas.addEventListener("wheel", (e) => { this.wheelSteps += Math.sign(e.deltaY); }, { passive: true });
-    const pos = (e: MouseEvent) => {
-      const r = canvas.getBoundingClientRect(); // 画布的像素数跟着显示大小变（fitView），滑鼠要换算成 800×600 的逻辑座标
+    const pos = (e: PointerEvent) => {
+      const r = canvas.getBoundingClientRect(); // 画布的像素数跟着显示大小变（fitView），指针要换算成 800×600 的逻辑座标
       this.x = (e.clientX - r.left) * (800 / r.width);
       this.y = (e.clientY - r.top) * (600 / r.height);
     };
@@ -63,16 +63,19 @@ export class Mouse {
       if (ae && ae !== canvas && typeof ae.blur === "function") ae.blur();
       if (document.activeElement !== canvas) canvas.focus({ preventScroll: true });
     };
-    canvas.addEventListener("mousemove", pos);
-    canvas.addEventListener("pointerdown", () => focusCanvas());
-    canvas.addEventListener("mousedown", (e) => {
+    // Pointer Events 同时处理桌面鼠标与手机触控，避免 iPhone 只收到 pointerdown 却没有可靠的 mousedown。
+    canvas.addEventListener("pointermove", pos);
+    canvas.addEventListener("pointerdown", (e) => {
       focusCanvas();
       pos(e);
-      if (e.button === 0) { this.down = true; this.clicked = true; this.downAt = performance.now(); }
-      if (e.button === 2) this.rightClicked = true;
+      if (e.button === 0 && e.isPrimary) { this.down = true; this.clicked = true; this.downAt = performance.now(); }
+      if (e.pointerType === "mouse" && e.button === 2) this.rightClicked = true;
+      try { canvas.setPointerCapture(e.pointerId); } catch { /* 浏览器不支持时仍可点击 */ }
+      e.preventDefault();
     });
-    addEventListener("mouseup", () => { this.down = false; });
-    canvas.addEventListener("mouseleave", () => { this.x = this.y = -1; });
+    addEventListener("pointerup", (e) => { if (e.button === 0) this.down = false; });
+    addEventListener("pointercancel", () => { this.down = false; });
+    canvas.addEventListener("pointerleave", () => { if (!this.down) this.x = this.y = -1; });
     canvas.addEventListener("contextmenu", (e) => {
       focusCanvas();
       e.preventDefault();
