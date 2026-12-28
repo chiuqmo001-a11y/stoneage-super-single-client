@@ -118,11 +118,29 @@ func (p *pgTx) QueryContext(c context.Context,q string,a ...any)(*sql.Rows,error
 func (p *pgTx) QueryRowContext(c context.Context,q string,a ...any)*sql.Row{return p.tx.QueryRowContext(c,pgPlaceholders(q),a...)}
 func (p *pgTx) Commit()error{return p.tx.Commit()}
 func (p *pgTx) Rollback()error{return p.tx.Rollback()}
-func OpenPostgres(url string)(Store,error){
- db,err:=sql.Open("postgres",url);if err!=nil{return nil,err};db.SetMaxOpenConns(10);db.SetMaxIdleConns(5)
- if err=db.Ping();err!=nil{db.Close();return nil,fmt.Errorf("连接 Neon PostgreSQL：%w",err)}
- if _,err=db.Exec(postgresSchema);err!=nil{db.Close();return nil,fmt.Errorf("建立 PostgreSQL 表结构：%w",err)}
- return &postgresStore{db:&pgDB{db:db}},nil
+func OpenPostgres(url string) (Store, error) {
+ db, err := sql.Open("postgres", url)
+ if err != nil { return nil, err }
+ db.SetMaxOpenConns(10)
+ db.SetMaxIdleConns(2)
+ db.SetConnMaxLifetime(5 * time.Minute)
+
+ // Neon Free can suspend idle compute. Bound startup checks so an unavailable
+ // endpoint cannot leave the Render service stuck in an endless boot.
+ pingCtx, cancelPing := context.WithTimeout(context.Background(), 15*time.Second)
+ defer cancelPing()
+ if err = db.PingContext(pingCtx); err != nil {
+  _ = db.Close()
+  return nil, fmt.Errorf("连接 Neon PostgreSQL（15 秒逾时）：%w", err)
+ }
+
+ schemaCtx, cancelSchema := context.WithTimeout(context.Background(), 30*time.Second)
+ defer cancelSchema()
+ if _, err = db.ExecContext(schemaCtx, postgresSchema); err != nil {
+  _ = db.Close()
+  return nil, fmt.Errorf("建立 PostgreSQL 表结构（30 秒逾时）：%w", err)
+ }
+ return &postgresStore{db: &pgDB{db: db}}, nil
 }
 func(s *postgresStore)IsPostgres()bool{return true}
 
