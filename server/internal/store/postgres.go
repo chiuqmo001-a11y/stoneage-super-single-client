@@ -1,6 +1,6 @@
 // PostgreSQL implementation for Neon. SQLite remains the local/development backend.
 package store
-import("context";"database/sql";"errors";"fmt";"strings";"time";_ "github.com/lib/pq")
+import("context";"crypto/subtle";"database/sql";"errors";"fmt";"strings";"time";_ "github.com/lib/pq")
 const postgresSchema = `
 CREATE TABLE IF NOT EXISTS accounts (
  id BIGSERIAL PRIMARY KEY, name TEXT NOT NULL, pass_hash BYTEA NOT NULL,
@@ -143,12 +143,7 @@ func (s *postgresStore) Authenticate(ctx context.Context, name, password string)
 
 
 
-) (Character, error) {
-	var c Character
-	err := row.Scan(&c.ID, &c.AccountID, &c.Name, &c.Sprite, &c.Level, &c.Hometown, &c.Floor, &c.X, &c.Y, &c.Dir,
-		&c.Face, &c.Vital, &c.Str, &c.Tgh, &c.Dex, &c.Earth, &c.Water, &c.Fire, &c.Wind, &c.Charm, &c.Logins, &c.Exp, &c.DP, &c.Trans, &c.HP, &c.MP, &c.Points, &c.Gold, &c.Items, &c.Elder, &c.SavePoints, &c.Fame, &c.Pool, &c.EndEvents, &c.NowEvents, &c.Pets, &c.Magic, &c.AddExp, &c.Pig, &c.AddressBook, &c.Family, &c.Luck, &c.LuckTime, &c.TransEq)
-	return c, err
-}
+
 
 func (s *postgresStore) ListCharacters(ctx context.Context, accountID int64) ([]Character, error) {
 	rows, err := s.db.QueryContext(ctx, `SELECT `+charCols+` FROM characters WHERE account_id = ? AND deleted = 0 ORDER BY id`, accountID)
@@ -268,6 +263,7 @@ func (s *postgresStore) AddDengon(ctx context.Context, board, text string) (int,
 	if err != nil {
 		return 0, err
 	}
+	if _, err := tx.ExecContext(ctx, `SELECT pg_advisory_xact_lock(hashtext(?))`, board); err != nil { return 0, err }
 	defer func() { _ = tx.Rollback() }()
 	var id int
 	if err := tx.QueryRowContext(ctx, `SELECT COALESCE(MAX(id), 0) FROM dengon WHERE board = ?`, board).Scan(&id); err != nil {
