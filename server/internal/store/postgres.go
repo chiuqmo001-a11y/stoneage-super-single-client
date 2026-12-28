@@ -1,6 +1,6 @@
 // PostgreSQL implementation for Neon. SQLite remains the local/development backend.
 package store
-import("context";"crypto/subtle";"database/sql";"errors";"fmt";"strings";"time";_ "github.com/lib/pq")
+import("context";"crypto/subtle";"database/sql";"errors";"fmt";"strings";"time";_ "github.com/jackc/pgx/v5/stdlib")
 const postgresSchema = `
 CREATE TABLE IF NOT EXISTS accounts (
  id BIGSERIAL PRIMARY KEY, name TEXT NOT NULL, pass_hash BYTEA NOT NULL,
@@ -119,7 +119,7 @@ func (p *pgTx) QueryRowContext(c context.Context,q string,a ...any)*sql.Row{retu
 func (p *pgTx) Commit()error{return p.tx.Commit()}
 func (p *pgTx) Rollback()error{return p.tx.Rollback()}
 func OpenPostgres(url string) (Store, error) {
- db, err := sql.Open("postgres", url)
+ db, err := sql.Open("pgx", url)
  if err != nil { return nil, err }
  db.SetMaxOpenConns(10)
  db.SetMaxIdleConns(2)
@@ -136,9 +136,13 @@ func OpenPostgres(url string) (Store, error) {
 
  schemaCtx, cancelSchema := context.WithTimeout(context.Background(), 30*time.Second)
  defer cancelSchema()
- if _, err = db.ExecContext(schemaCtx, postgresSchema); err != nil {
-  _ = db.Close()
-  return nil, fmt.Errorf("建立 PostgreSQL 表结构（30 秒逾时）：%w", err)
+ for _, statement := range strings.Split(postgresSchema, ";") {
+  statement = strings.TrimSpace(statement)
+  if statement == "" { continue }
+  if _, err = db.ExecContext(schemaCtx, statement); err != nil {
+   _ = db.Close()
+   return nil, fmt.Errorf("建立 PostgreSQL 表結構（30 秒逾時）：%w", err)
+  }
  }
  return &postgresStore{db: &pgDB{db: db}}, nil
 }
