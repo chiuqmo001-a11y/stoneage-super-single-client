@@ -22,7 +22,7 @@ type Config struct {
 	Addr     string      `yaml:"addr"`    // 监听地址
 	Data     string      `yaml:"data"`    // 原版 gmsv 数据（含 map/ 与 npc/）
 	DB       string      `yaml:"db"`
-	DatabaseURL string  `yaml:"-"`      // SQLite 数据库文件
+	DatabaseURL string  `yaml:"-"`      // Neon PostgreSQL 连接字串
 	Assets   string      `yaml:"assets"`  // 导出的网页资源（tools/asset-export 生成）
 	Client   string      `yaml:"client"`  // 客户端页面（含 index.html 与 dist/）
 	Origins  []string    `yaml:"origins"` // 额外允许的页面来源（默认只允许同源）
@@ -200,6 +200,11 @@ func loadConfig() (Config, string, error) {
 		cfg.DB = db
 	}
 	cfg.DatabaseURL = strings.TrimSpace(os.Getenv("DATABASE_URL"))
+	// Render Free 的本機檔案系統不是持久儲存；有平台 PORT 卻沒有外部資料庫時，
+	// 必須拒絕啟動，避免玩家資料被寫進重啟後會消失的 SQLite 檔案。
+	if strings.TrimSpace(os.Getenv("PORT")) != "" && cfg.DatabaseURL == "" {
+		return cfg, path, errors.New("Render 部署必須設定 DATABASE_URL（Neon PostgreSQL），避免玩家資料寫入暫存檔案系統")
+	}
 	base := filepath.Dir(path)
 	for _, p := range []*string{&cfg.Data, &cfg.DB, &cfg.Assets, &cfg.Client, &cfg.TLSCert, &cfg.TLSKey} {
 		if *p != "" && !filepath.IsAbs(*p) {
