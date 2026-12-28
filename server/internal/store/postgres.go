@@ -263,7 +263,8 @@ func (s *postgresStore) AddDengon(ctx context.Context, board, text string) (int,
 	if err != nil {
 		return 0, err
 	}
-	if _, err := tx.ExecContext(ctx, `SELECT pg_advisory_xact_lock(hashtext(?))`, board); err != nil { return 0, err }
+	var lockResult any
+	if err := tx.QueryRowContext(ctx, `SELECT pg_advisory_xact_lock(hashtext(?))`, board).Scan(&lockResult); err != nil { return 0, err }
 	defer func() { _ = tx.Rollback() }()
 	var id int
 	if err := tx.QueryRowContext(ctx, `SELECT COALESCE(MAX(id), 0) FROM dengon WHERE board = ?`, board).Scan(&id); err != nil {
