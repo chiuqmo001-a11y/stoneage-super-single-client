@@ -5,11 +5,16 @@ on:
     branches: [mobile-web-dev]
     paths:
       - "server/**"
+      - "gamedata/**"
       - ".github/workflows/go-test.yml"
   pull_request:
     paths:
       - "server/**"
+      - "gamedata/**"
       - ".github/workflows/go-test.yml"
+
+permissions:
+  contents: write
 
 jobs:
   test:
@@ -17,15 +22,26 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          sparse-checkout: server
+          sparse-checkout: |
+            server
+            gamedata
           sparse-checkout-cone-mode: true
       - uses: actions/setup-go@v5
         with:
           go-version-file: server/go.mod
           cache-dependency-path: server/go.sum
-      - name: Download Go modules
+      - name: Tidy Go modules
         working-directory: server
-        run: go mod download
+        run: go mod tidy
+      - name: Commit Go module checksums
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add server/go.mod server/go.sum
+          if ! git diff --cached --quiet; then
+            git commit -m "Update Go module checksums"
+            git push
+          fi
       - name: Test Go server
         working-directory: server
         run: go test ./...
