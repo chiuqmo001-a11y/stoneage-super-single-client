@@ -23,6 +23,9 @@ jobs:
         with:
           go-version-file: server/go.mod
           cache-dependency-path: server/go.sum
+      - name: Download Go modules
+        working-directory: server
+        run: go mod download
       - name: Test Go server
         working-directory: server
         run: go test ./...
