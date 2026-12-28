@@ -165,7 +165,7 @@ func (s *postgresStore) ListCharacters(ctx context.Context, accountID int64) ([]
 func (s *postgresStore) CreateCharacter(ctx context.Context,c Character)(Character,error){
  if c.HP<=0{c.HP=-1};if c.MP<=0{c.MP=100};c.Elder=c.Hometown
  err:=s.db.QueryRowContext(ctx,`INSERT INTO characters(account_id,name,sprite,level,hometown,floor,x,y,dir,created_at,face,vital,str,tgh,dex,earth,water,fire,wind,charm,logins,exp,dp,trans,hp,mp,points,gold,items,elder,savepoints,fame,pool,endevent,nowevent,pets,magic,addexp,pig,addressbook,family,luck,luck_time,trans_eq)
- VALUES(?,?,?,?,?,?,?,?,?,?, ?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?) RETURNING id`,
+ VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?) RETURNING id`,
  c.AccountID,c.Name,c.Sprite,c.Level,c.Hometown,c.Floor,c.X,c.Y,c.Dir,time.Now().Unix(),c.Face,c.Vital,c.Str,c.Tgh,c.Dex,c.Earth,c.Water,c.Fire,c.Wind,c.Charm,c.Logins,c.Exp,c.DP,c.Trans,c.HP,c.MP,c.Points,c.Gold,c.Items,c.Elder,c.SavePoints,c.Fame,c.Pool,c.EndEvents,c.NowEvents,c.Pets,c.Magic,c.AddExp,c.Pig,c.AddressBook,c.Family,c.Luck,c.LuckTime,c.TransEq).Scan(&c.ID)
  if err!=nil{if isUnique(err){return Character{},ErrExists};return Character{},err};return c,nil
 }
