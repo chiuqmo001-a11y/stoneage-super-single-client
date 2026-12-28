@@ -36,7 +36,78 @@ CREATE TABLE IF NOT EXISTS kv (key TEXT PRIMARY KEY, value TEXT NOT NULL);
 type postgresStore struct { db *pgDB }
 type pgDB struct { db *sql.DB }
 type pgTx struct { tx *sql.Tx }
-func pgPlaceholders(q string) string { var b strings.Builder; n:=1; for _,r:=range q { if r=='?' { fmt.Fprintf(&b,"$%d",n); n++ } else { b.WriteRune(r) } }; return b.String() }
+
+// pgPlaceholders 將 SQLite 風格的 ? 參數轉成 PostgreSQL $1、$2。
+// SQL 字串、識別字、註解與 dollar-quoted 區塊中的問號都必須原樣保留。
+func pgPlaceholders(q string) string {
+ const (
+  normal = iota
+  singleQuote
+  doubleQuote
+  lineComment
+  blockComment
+  dollarQuote
+ )
+ var b strings.Builder
+ b.Grow(len(q) + 16)
+ state, n, blockDepth := normal, 1, 0
+ dollarTag := ""
+ for i := 0; i < len(q); {
+  c := q[i]
+  switch state {
+  case normal:
+   if c == '\'' { state = singleQuote; b.WriteByte(c); i++; continue }
+   if c == '"' { state = doubleQuote; b.WriteByte(c); i++; continue }
+   if c == '-' && i+1 < len(q) && q[i+1] == '-' {
+    state = lineComment; b.WriteString("--"); i += 2; continue
+   }
+   if c == '/' && i+1 < len(q) && q[i+1] == '*' {
+    state, blockDepth = blockComment, 1; b.WriteString("/*"); i += 2; continue
+   }
+   if c == '$' {
+    j := i+1
+    for j < len(q) && (q[j] == '_' || q[j] >= 'a' && q[j] <= 'z' || q[j] >= 'A' && q[j] <= 'Z' || q[j] >= '0' && q[j] <= '9') { j++ }
+    if j < len(q) && q[j] == '$' {
+     tag := q[i:j+1]
+     valid := j == i+1 || !(q[i+1] >= '0' && q[i+1] <= '9')
+     if valid {
+      dollarTag = tag; state = dollarQuote; b.WriteString(tag); i = j+1; continue
+     }
+    }
+   }
+   if c == '?' { fmt.Fprintf(&b, "$%d", n); n++; i++; continue }
+   b.WriteByte(c); i++
+  case singleQuote:
+   b.WriteByte(c); i++
+   if c == '\\' && i < len(q) { b.WriteByte(q[i]); i++; continue }
+   if c == '\'' {
+    if i < len(q) && q[i] == '\'' { b.WriteByte(q[i]); i++ } else { state = normal }
+   }
+  case doubleQuote:
+   b.WriteByte(c); i++
+   if c == '"' {
+    if i < len(q) && q[i] == '"' { b.WriteByte(q[i]); i++ } else { state = normal }
+   }
+  case lineComment:
+   b.WriteByte(c); i++
+   if c == '\n' { state = normal }
+  case blockComment:
+   if c == '/' && i+1 < len(q) && q[i+1] == '*' {
+    b.WriteString("/*"); i += 2; blockDepth++; continue
+   }
+   if c == '*' && i+1 < len(q) && q[i+1] == '/' {
+    b.WriteString("*/"); i += 2; blockDepth--; if blockDepth == 0 { state = normal }; continue
+   }
+   b.WriteByte(c); i++
+  case dollarQuote:
+   if strings.HasPrefix(q[i:], dollarTag) {
+    b.WriteString(dollarTag); i += len(dollarTag); state = normal; dollarTag = ""; continue
+   }
+   b.WriteByte(c); i++
+  }
+ }
+ return b.String()
+}
 func (p *pgDB) ExecContext(c context.Context,q string,a ...any)(sql.Result,error){return p.db.ExecContext(c,pgPlaceholders(q),a...)}
 func (p *pgDB) QueryContext(c context.Context,q string,a ...any)(*sql.Rows,error){return p.db.QueryContext(c,pgPlaceholders(q),a...)}
 func (p *pgDB) QueryRowContext(c context.Context,q string,a ...any)*sql.Row{return p.db.QueryRowContext(c,pgPlaceholders(q),a...)}
