@@ -16,6 +16,9 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          sparse-checkout: server
+          sparse-checkout-cone-mode: true
       - uses: actions/setup-go@v5
         with:
           go-version-file: server/go.mod
