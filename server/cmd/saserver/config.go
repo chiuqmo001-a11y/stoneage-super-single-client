@@ -190,6 +190,14 @@ func loadConfig() (Config, string, error) {
 			return cfg, path, err
 		}
 	}
+	// Render 的公開 HTTP 入口必須監聽 0.0.0.0，並使用平台提供的 PORT。
+	if port := strings.TrimSpace(os.Getenv("PORT")); port != "" {
+		cfg.Addr = "0.0.0.0:" + port
+	}
+	// SQLite 必須寫在 Render Persistent Disk 的掛載目錄內。
+	if db := strings.TrimSpace(os.Getenv("DATABASE_PATH")); db != "" {
+		cfg.DB = db
+	}
 	base := filepath.Dir(path)
 	for _, p := range []*string{&cfg.Data, &cfg.DB, &cfg.Assets, &cfg.Client, &cfg.TLSCert, &cfg.TLSKey} {
 		if *p != "" && !filepath.IsAbs(*p) {
