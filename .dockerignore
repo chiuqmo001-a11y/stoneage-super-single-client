@@ -4,7 +4,6 @@ docs
 server/tests
 server/tools
 client/test
-client/src
 client/node_modules
 client/dist
 bin/*
