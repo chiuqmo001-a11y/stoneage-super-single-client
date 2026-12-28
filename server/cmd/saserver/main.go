@@ -69,7 +69,9 @@ func main() {
 	}
 
 	applyPendingRestore(cfg.DB, log)
-	db, err := store.OpenSQLite(cfg.DB)
+	var db store.Store
+	var err error
+	if cfg.DatabaseURL != "" { db, err = store.OpenPostgres(cfg.DatabaseURL) } else { db, err = store.OpenSQLite(cfg.DB) }
 	if err != nil {
 		log.Error("打开数据库失败", "err", err)
 		os.Exit(1)

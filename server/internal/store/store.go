@@ -490,7 +490,11 @@ func (s *sqliteStore) BackupTo(ctx context.Context, dst string) error {
 
 func (s *sqliteStore) Close() error { return s.db.Close() }
 
-func isUnique(err error) bool { return strings.Contains(err.Error(), "UNIQUE") }
+func isUnique(err error) bool {
+ if err == nil { return false }
+ msg := strings.ToLower(err.Error())
+ return strings.Contains(msg, "unique") || strings.Contains(msg, "duplicate key value violates unique constraint")
+}
 
 // DuelRow 是强者表的一行。
 type DuelRow struct {

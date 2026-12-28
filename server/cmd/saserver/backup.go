@@ -63,6 +63,7 @@ func applyPendingRestore(dbPath string, log *slog.Logger) {
 
 // startHourlyAutoBackup 后台每小时自动原子热备一份滚动快照，自动保留最近 10 份 auto_hourly_*.db。
 func startHourlyAutoBackup(ctx context.Context, dbPath string, db store.Store, lines []*server.Line, log *slog.Logger) {
+	if p, ok := db.(interface{ IsPostgres() bool }); ok && p.IsPostgres() { log.Info("Neon PostgreSQL：略过本机 SQLite 定时快照"); return }
 	dir := backupDir(dbPath)
 	go func() {
 		ticker := time.NewTicker(time.Hour)
