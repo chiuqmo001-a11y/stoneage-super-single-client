@@ -16,3 +16,11 @@ func TestPGPlaceholdersNoArguments(t *testing.T) {
   t.Fatalf("pgPlaceholders() changed a query without placeholders: %q", got)
  }
 }
+
+func TestPGPlaceholdersAcrossLines(t *testing.T) {
+ got := pgPlaceholders("UPDATE characters SET level = ?\nWHERE id = ?")
+ want := "UPDATE characters SET level = $1\nWHERE id = $2"
+ if got != want {
+  t.Fatalf("pgPlaceholders() = %q, want %q", got, want)
+ }
+}
