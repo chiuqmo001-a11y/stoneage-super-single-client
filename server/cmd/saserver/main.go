@@ -68,9 +68,8 @@ func main() {
 		log.Warn("原版数据", "msg", w)
 	}
 
-	applyPendingRestore(cfg.DB, log)
+	if cfg.DatabaseURL == "" { applyPendingRestore(cfg.DB, log) }
 	var db store.Store
-	var err error
 	if cfg.DatabaseURL != "" { db, err = store.OpenPostgres(cfg.DatabaseURL) } else { db, err = store.OpenSQLite(cfg.DB) }
 	if err != nil {
 		log.Error("打开数据库失败", "err", err)
