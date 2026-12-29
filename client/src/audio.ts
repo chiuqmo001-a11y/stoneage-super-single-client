@@ -43,18 +43,38 @@ export class Sound {
   constructor(root: string, settings: () => AudioSettings) {
     this.root = root;
     this.settings = settings;
-    const unlock = () => { this.unlock(); removeEventListener("pointerdown", unlock); removeEventListener("keydown", unlock); };
-    addEventListener("pointerdown", unlock);
+    // iOS Safari 的 AudioContext 可能先以 suspended 建立；必須在使用者手勢中 resume，
+    // 而且要等真的進入 running 才移除監聽，避免第一次手勢沒有成功解鎖後永遠無聲。
+    const unlock = () => {
+      void this.unlock().then(() => {
+        if (this.ctx?.state === "running") {
+          removeEventListener("pointerdown", unlock);
+          removeEventListener("touchend", unlock);
+          removeEventListener("keydown", unlock);
+        }
+      });
+    };
+    addEventListener("pointerdown", unlock, { passive: true });
+    addEventListener("touchend", unlock, { passive: true });
     addEventListener("keydown", unlock);
   }
 
-  private unlock() {
-    if (this.ctx) return;
-    const ctx = new AudioContext();
-    this.ctx = ctx;
-    this.master = ctx.createGain();
-    this.master.connect(ctx.destination);
-    this.apply();
+  private async unlock(): Promise<void> {
+    if (!this.ctx) {
+      const ctx = new AudioContext();
+      this.ctx = ctx;
+      this.master = ctx.createGain();
+      this.master.connect(ctx.destination);
+      this.apply();
+    }
+    const ctx = this.ctx;
+    try {
+      if (ctx.state !== "running") await ctx.resume();
+    } catch {
+      // Safari 若尚未接受這次手勢，保留監聽，等下一次點擊／觸控再試。
+      return;
+    }
+    if (ctx.state !== "running") return;
     if (this.wantBgm >= 0) { const n = this.wantBgm; this.wantBgm = -1; this.playBgm(n); }
   }
 
