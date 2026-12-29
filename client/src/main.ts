@@ -61,7 +61,7 @@ const mouse = new Mouse();
 mouse.attach(canvas);
 const ui = new Ui(assets, mouse);
 // 僅短邊為手機尺寸的觸控橫向畫面，桌面與直向維持原樣。
-const phoneLandscape = matchMedia("(orientation: landscape) and (pointer: coarse)");
+// 手機橫向沿用 index.html 原生 4:3 stage 自適應，不啟用會覆寫畫布尺寸的 wide-field 特殊版面。
 const touchChat = matchMedia("(pointer: coarse)");
 
 // ---------------------------------------------------------------------------
@@ -1367,8 +1367,8 @@ function frame(now: number) {
 }
 function runFrame(now: number) {
   const workAt = performance.now();
-  // 觸控裝置橫向時依可視區完整適配，但畫布固定 4:3；直向與桌面維持原版配置。
-  const wide = screen instanceof FieldScreen && phoneLandscape.matches;
+  // 橫向與直向都使用 index.html 原生 4:3 stage；避免 wide-field 覆寫尺寸造成底欄裁切。
+  const wide = false;
   if (setFieldViewport(canvas, wide)) {
     // 旋轉或切換地圖時丟棄舊座標，避免無意中走動或按到選單。
     mouse.x = mouse.y = -1;
