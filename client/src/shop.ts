@@ -377,7 +377,7 @@ export class Shop {
       const t = `${c.unit} ${fmtNum(c.amount)}`;
       ui.text(sl.align === "r" ? x + sl.x - measure(t, sl.size) : x + sl.x, y + sl.y, t, FONT.WHITE, undefined, sl.size);
     });
-    const focus = fk >= 0 ? m.items[fk] : null;
+    const focus = fk >= 0 ? m.items[fk] : this.inspect >= 0 ? m.items[this.inspect] : null;
     if (focus) split((cut.has(fk) ? `${focus.name}${focus.state ? `（${focus.state}）` : ""}\n` : "") + focus.info.trim(), 52, 4).forEach((l, i) => ui.text(x + 27, y + 308 + i * 18, l.trimStart(), FONT.WHITE));
     const back = m.sellOnly ? CG.EXIT_BTN : CG.RETURN_BTN;
     if (ui.button(back, x + 216, y + 402, "shop-back")) this.send("0");
