@@ -50,7 +50,7 @@ export class Sound {
     const s = this.settings();
     const recent = [...this.loadStatus.entries()].slice(-3)
       .map(([name, state]) => `${name} ${state}`).join(" | ");
-    return `ctx=${this.ctx?.state ?? "未建立"} ${this.ctx ? `${this.ctx.sampleRate}Hz` : ""} BGM=${this.bgmNo}/待播${this.wantBgm} [${this.bgmLoadStatus}] SE=${this.lastSeNo} queue=${this.pendingSe.length} 音量=${s.mute ? "靜音" : `BGM${s.bgmVolume}/SE${s.seVolume}`} ${this.contextError} ${recent}`;
+    return `ctx=${this.ctx?.state ?? "未建立"} ${this.ctx ? `${this.ctx.sampleRate}Hz` : ""} BGM=${this.bgmNo}/待播${this.wantBgm} [${this.bgmLoadStatus}] SE=${this.lastSeNo} queue=${this.pendingSe.length} 音量=${s.mute ? "靜音" : `BGM${s.bgmVolume}/SE${s.seVolume}`} 輸出測試=${this.outputTestStatus} ${this.contextError} ${recent}`;
   }
   private ambient = new Map<number, { voice: Voice; se: number; pan: number; vol: number }>();
 
