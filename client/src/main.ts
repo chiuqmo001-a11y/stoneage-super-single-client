@@ -1288,7 +1288,7 @@ class FieldScreen implements Screen {
     const panelView = canvas.getBoundingClientRect();
     // 手機橫向必須依實際畫布視口判斷，不能只看 cameraZoom（一般遊戲狀態通常為 1）。
     // 限定較窄的橫向視口，避免桌面版排版被改動。
-    const mobileLandscape = panelView.width / Math.max(1, panelView.height) >= 1.65 && panelView.height <= 700;
+    const mobileLandscape = panelView.width / Math.max(1, panelView.height) >= 1.5;
     if (f.cameraZoom !== 1 || mobileLandscape) {
       const view = panelView, assa = document.getElementById("assa-panel")?.getBoundingClientRect();
       const hasAssa = !!assa && assa.width > 0 && view.width > 0;
