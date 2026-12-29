@@ -100,8 +100,13 @@ export class Sound {
 
   /** ?debug 面板點擊時播放短測試音，直接檢查 AudioContext.destination 輸出。 */
   async testOutput(): Promise<void> {
-    await this.unlock();
-    const ctx = this.ctx;
+    // 若 AudioContext 已 running，必須在按鈕的原始 click 呼叫堆疊內立刻 start；
+    // 不可先 await unlock()，否則 iOS Safari 可能失去這次使用者手勢授權。
+    let ctx = this.ctx;
+    if (!ctx || ctx.state !== "running") {
+      await this.unlock();
+      ctx = this.ctx;
+    }
     if (!ctx || ctx.state !== "running" || !this.master) {
       this.outputTestStatus = `無法測試：ctx=${ctx?.state ?? "未建立"}`;
       return;
@@ -114,13 +119,12 @@ export class Sound {
       gain.gain.exponentialRampToValueAtTime(0.18, ctx.currentTime + 0.025);
       gain.gain.setValueAtTime(0.18, ctx.currentTime + 0.28);
       gain.gain.exponentialRampToValueAtTime(0.0001, ctx.currentTime + 0.42);
-      // 診斷時繞過遊戲 Master Gain，直接連到 AudioContext.destination；
-      // 這可排除遊戲總音量／靜音節點造成的無聲。
+      // 診斷時繞過遊戲 Master Gain，直接連到 AudioContext.destination。
       osc.connect(gain).connect(ctx.destination);
       osc.start();
       osc.stop(ctx.currentTime + 0.65);
       const masterGain = this.master.gain.value;
-      this.outputTestStatus = `直連 destination 已送出 660Hz（Master=${masterGain.toFixed(2)}，mute=${this.settings().mute ? "是" : "否"}）`;
+      this.outputTestStatus = `直連 destination 已同步啟動 660Hz（Master=${masterGain.toFixed(2)}，mute=${this.settings().mute ? "是" : "否"}）`;
       osc.onended = () => { osc.disconnect(); gain.disconnect(); };
     } catch (e) {
       this.outputTestStatus = `測試失敗：${String(e)}`;
