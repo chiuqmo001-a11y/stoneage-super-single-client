@@ -107,7 +107,8 @@ export class ItemWindow {
   private goldCnt = 0;
   private goldHold = "";                 // 按住中的钮："inc" / "dec"
   private goldInput: InputBox | null = null; // _MONEYINPUT：点金额那一格可以直接输入
-  private held = -1;     // 拿着的道具：格位；宠物页里小于 7 的是宠物身上的那一格
+  private held = -1;     // 拖放中的道具（保留原有地图丢弃流程）
+  private selected = -1; // 單點選取：先顯示物品數值，再點目標格移動
   private petPage = false; // g_bPetItemWndFlag
   private selPet = -1;     // nSelectPet：宠物页显示的宠物格位
   private mix = new Map<number, number>(); // ItemBuffer.mixFlag：格位 → 标记种类（MIX）
@@ -121,12 +122,12 @@ export class ItemWindow {
   constructor(host: ItemHost) { this.host = host; }
 
   toggle() {
-    this.open = !this.open; this.held = -1; this.wndNo = 0; this.closeGoldInput();
+    this.open = !this.open; this.held = -1; this.selected = -1; this.wndNo = 0; this.closeGoldInput();
     if (this.open) this.selPet = this.host.petList()[0]?.slot ?? -1; // 打开时选第一只宠物
     if (this.open && !this.anim) this.mix.clear(); // InitItem 清掉标记
   }
 
-  private setPetPage(on: boolean) { this.petPage = on; this.held = -1; this.closeGoldInput(); sfx(217, 620); }
+  private setPetPage(on: boolean) { this.petPage = on; this.held = -1; this.selected = -1; this.closeGoldInput(); sfx(217, 620); }
 
   private pet(): PetInfo | undefined { return this.host.petList().find((p) => p.slot === this.selPet); }
 
@@ -288,6 +289,7 @@ export class ItemWindow {
       if (it && this.mix.has(s) && !mixing) ui.text(x - 17, y, MIX_LABEL[this.mix.get(s)!], FONT.WHITE);
       if (on && ui.mouse.rightClicked && it && s >= EQUIP_SLOTS && this.held < 0) this.toggleMix(s, it);
       if (it && it.pile > 1) ui.text(x + 10, y, String(it.pile), FONT.WHITE);
+      if (this.selected === s) ui.box(x - 24, y - 24, x + 26, y + 23, "#ffe36a", false);
       if (on) {
         ui.box(x - 24, y - 24, x + 26, y + 23, boxColor(), false); // MakeHitBox(defX - 24, defY - 24, defX + 26, defY + 23)
         if (it) hover = it;
@@ -304,7 +306,8 @@ export class ItemWindow {
       if (ui.hovered("inv-jujutu")) ui.bottomLine = "咒术。";
     }
 
-    if (hover) this.describe(rects, hover, pet && hover.slot < PET_ITEM_SLOTS && pet.items.includes(hover) ? pet.level : undefined);
+    const detail = hover ?? (this.selected >= 0 ? (pet && this.selected < PET_ITEM_SLOTS ? pet.items.find((i) => i.slot === this.selected) : this.item(this.selected)) : undefined);
+    if (detail) this.describe(rects, detail, pet && detail.slot < PET_ITEM_SLOTS && pet.items.includes(detail) ? pet.level : undefined);
     // 拿着的道具跟着鼠标
     const onPet = pet !== undefined && this.held >= 0 && this.held < PET_ITEM_SLOTS;
     const h = onPet ? pet.items.find((i) => i.slot === this.held) : this.held >= 0 ? this.item(this.held) : undefined;
@@ -507,17 +510,29 @@ export class ItemWindow {
     const dbl = this.lastClick.slot === slot && now - this.lastClick.at < 400;
     this.lastClick = { slot, at: now };
     const onPet = (s: number) => this.petPage && s < PET_ITEM_SLOTS;
-    if (dbl && it) {
-      // 双击：第一下已经拿起来了，第二下直接使用 / 装备 / 卸下
-      this.held = -1;
+
+    // 先點一下只選取物品，讓下方固定顯示完整數值；再點目標格才移動／裝備。
+    if (this.selected >= 0 && this.selected !== slot) {
+      const from = this.selected;
+      this.selected = -1;
+      if (onPet(from) || onPet(slot)) this.equipPet(from, slot);
+      else {
+        sfx(from < EQUIP_SLOTS || slot < EQUIP_SLOTS ? 218 : 217, 650);
+        this.host.move(from, slot);
+      }
+      return;
+    }
+
+    // 同一格快速點兩下才執行原本的快捷裝備／卸下／使用；單點絕不會直接消耗物品。
+    if (this.selected === slot && dbl && it) {
+      this.selected = -1;
       if (this.petPage) {
-        // 宠物页：宠物身上的连点二下不动作；宠物装备装上去；人物的道具切回人物页
         if (onPet(slot)) return;
         if (petEquipSlot(it.type) >= 0) this.equipPet(slot, -1);
         else this.setPetPage(false);
         return;
       }
-      if (slot >= EQUIP_SLOTS && petEquipSlot(it.type) >= 0) { this.setPetPage(true); return; } // 人物页双击宠物装备：切到宠物页
+      if (slot >= EQUIP_SLOTS && petEquipSlot(it.type) >= 0) { this.setPetPage(true); return; }
       if (slot < EQUIP_SLOTS) {
         sfx(218, 650);
         this.host.move(slot, -1);
@@ -529,18 +544,20 @@ export class ItemWindow {
       }
       return;
     }
+
     if (this.held >= 0) {
       const from = this.held;
       this.held = -1;
       if (from === slot) { sfx(203, 650); return; }
-      if (onPet(from) || onPet(slot)) this.equipPet(from, slot); // 有一边是宠物身上的格
+      if (onPet(from) || onPet(slot)) this.equipPet(from, slot);
       else {
         sfx(from < EQUIP_SLOTS || slot < EQUIP_SLOTS ? 218 : 217, 650);
         this.host.move(from, slot);
       }
       return;
     }
-    if (it) { this.held = slot; sfx(217, 650); }
+    this.selected = it ? slot : -1;
+    if (it) sfx(217, 650);
   }
 
   /** 宠物身上的道具：装上去（目标是宠物身上的格，或 to = -1）时骑着的宠物不行（原客户端挡） */
