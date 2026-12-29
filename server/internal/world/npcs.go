@@ -20,6 +20,7 @@ const (
 
 // npcSay 是 CHAR_talkToCli(talker, npc, ...)：NPC 对玩家说一句（聊天栏 + 头顶气泡）。
 func (w *World) npcSay(p, n *entity, text string) {
+	w.log.Info("发送 NPC 头顶对话", "charID", p.id, "npcID", n.id, "npc", n.name, "textBytes", len(text))
 	p.client.Send(&proto.NpcTalk{ID: n.id, Name: n.name, Text: text})
 }
 
