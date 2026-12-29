@@ -42,13 +42,14 @@ export class Sound {
   private loadStatus = new Map<string, string>();
   private contextError = "";
   private lastSeNo = -1;
+  private bgmLoadStatus = "尚未要求";
 
   /** ?debug 用：直接在 iPhone 畫面顯示音訊引擎與最近的素材載入結果。 */
   get debugStatus(): string {
     const s = this.settings();
     const recent = [...this.loadStatus.entries()].slice(-3)
       .map(([name, state]) => `${name} ${state}`).join(" | ");
-    return `ctx=${this.ctx?.state ?? "未建立"} ${this.ctx ? `${this.ctx.sampleRate}Hz` : ""} BGM=${this.bgmNo}/待播${this.wantBgm} SE=${this.lastSeNo} queue=${this.pendingSe.length} 音量=${s.mute ? "靜音" : `BGM${s.bgmVolume}/SE${s.seVolume}`} ${this.contextError} ${recent}`;
+    return `ctx=${this.ctx?.state ?? "未建立"} ${this.ctx ? `${this.ctx.sampleRate}Hz` : ""} BGM=${this.bgmNo}/待播${this.wantBgm} [${this.bgmLoadStatus}] SE=${this.lastSeNo} queue=${this.pendingSe.length} 音量=${s.mute ? "靜音" : `BGM${s.bgmVolume}/SE${s.seVolume}`} ${this.contextError} ${recent}`;
   }
   private ambient = new Map<number, { voice: Voice; se: number; pan: number; vol: number }>();
 
@@ -151,13 +152,17 @@ export class Sound {
     g.gain.value = this.bgmLevelGain(no);
     src.connect(g).connect(this.master!);
     this.bgmNo = no; this.bgmSrc = src; this.bgmGain = g;
-    this.load(`bgm/${b[0]}`).then((buf) => {
-      if (!buf || this.bgmSrc !== src) return;
+    const path = `bgm/${b[0]}`;
+    this.bgmLoadStatus = `${path} 載入中`;
+    this.load(path).then((buf) => {
+      if (!buf) { this.bgmLoadStatus = this.loadStatus.get(path) ?? `${path} 載入失敗`; return; }
+      if (this.bgmSrc !== src) return;
       src.buffer = buf;
       if (b[2] === 1) src.loop = true;
       else if (b[2] === 2) { src.loop = true; src.loopStart = b[3]; src.loopEnd = b[4] || buf.duration; }
       src.playbackRate.value = this.pitchRate(no);
       src.start();
+      this.bgmLoadStatus = `${path} 已開始播放`;
     });
   }
 
