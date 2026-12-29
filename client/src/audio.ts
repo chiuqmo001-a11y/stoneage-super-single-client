@@ -37,6 +37,7 @@ export class Sound {
   private wantBgm = -1;     // 解锁前要播的
   private mapTarget = -1;   // 地图记号要的曲子（play_map_bgm 的 map_bgm_no）
   private lastSe = new Map<number, number>();
+  private pendingSe: { no: number; x: number }[] = [];
   private voices = 0;
   private ambient = new Map<number, { voice: Voice; se: number; pan: number; vol: number }>();
 
@@ -45,11 +46,14 @@ export class Sound {
     this.settings = settings;
     // iOS Safari 的 AudioContext 可能先以 suspended 建立；必須在使用者手勢中 resume，
     // 而且要等真的進入 running 才移除監聽，避免第一次手勢沒有成功解鎖後永遠無聲。
-    // 保持監聽：iOS Safari 切回前景後可能再次 suspend，下一次手勢要能重新 resume。
+    // iOS Safari 可能在背景切換後再次 suspend；每次真實手勢都嘗試恢復。
     const unlock = () => { void this.unlock(); };
     addEventListener("pointerdown", unlock, { passive: true });
     addEventListener("touchend", unlock, { passive: true });
     addEventListener("keydown", unlock);
+    document.addEventListener("visibilitychange", () => {
+      if (!document.hidden && this.ctx?.state !== "running") void this.unlock();
+    });
   }
 
   private async unlock(): Promise<void> {
@@ -69,6 +73,9 @@ export class Sound {
     }
     if (ctx.state !== "running") return;
     if (this.wantBgm >= 0) { const n = this.wantBgm; this.wantBgm = -1; this.playBgm(n); }
+    // 解鎖前發生的按鈕／戰鬥音效先排隊，解鎖後補播，避免第一下觸控被丟掉。
+    const queued = this.pendingSe.splice(0);
+    for (const item of queued) this.se(item.no, item.x);
   }
 
   /** 现在的背景音乐编号（−1 没有）；系统菜单的节奏改的是这一首 */
@@ -105,7 +112,7 @@ export class Sound {
 
   /** play_bgm：停掉现在的、从头播 no（−1 是停掉） */
   playBgm(no: number) {
-    if (!this.ctx) { this.wantBgm = no; return; }
+    if (!this.ctx || this.ctx.state !== "running") { this.wantBgm = no; return; }
     this.stopBgm();
     const b = BGM[no];
     if (!b) return;
@@ -187,7 +194,13 @@ export class Sound {
 
   /** play_se：x 是画面横座标（不给就在正中） */
   se(no: number, x = 400) {
-    if (!this.ctx || this.settings().mute) return;
+    if (this.settings().mute) return;
+    if (!this.ctx || this.ctx.state !== "running") {
+      // 只保留最近 24 個不同音效請求，避免鎖定期間無限制累積。
+      if (!this.pendingSe.some((v) => v.no === no)) this.pendingSe.push({ no, x });
+      if (this.pendingSe.length > 24) this.pendingSe.shift();
+      return;
+    }
     const def = SE[no];
     if (!def) return;
     const now = performance.now();
