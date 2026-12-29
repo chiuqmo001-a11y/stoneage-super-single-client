@@ -1284,8 +1284,11 @@ class FieldScreen implements Screen {
     // 任何窗口开着（含 ESC 系统菜单的子窗口、快捷传送窗、上方按钮的选单 / 游戏设定、聊天记录、对话框）都不画，免得压在窗口上
     const s = f.self;
     const anyWindow = this.menus.windowOpen() || this.panel.etcOpen || this.chatWnd || modal !== null;
-    // 手機直向、橫向與桌面一律使用原版 800×600 上方工具列座標；不再依 ASSA 面板改動遊戲按鈕位置。
-    const panelLayout = DESKTOP_FIELD_PANEL;
+    // 手機直向與橫向都只放大左上角整組石板/圖示/點擊熱區；桌面版維持原尺寸與座標。
+    const touchDevice = window.matchMedia("(pointer: coarse)").matches;
+    const panelLayout = touchDevice
+      ? { ...DESKTOP_FIELD_PANEL, leftScale: 1.5 }
+      : DESKTOP_FIELD_PANEL;
     if (s && !anyWindow) {
       const label = `${f.floorName}  ${s.x},${s.y}`;
       ui.text(panelLayout.rightX - 8 - measure(label), panelLayout.rightY + 63 * panelLayout.scale + 5, label, FONT.WHITE);
