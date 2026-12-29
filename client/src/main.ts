@@ -1369,8 +1369,8 @@ if (DEBUG && audioTestButton) {
   audioTestButton.addEventListener("click", () => {
     audioTestButton.textContent = "正在測試…";
     void audio.testOutput().then(() => {
-      audioTestButton.textContent = audio.debugStatus.includes("測試音已送至 destination")
-        ? "測試音已送出，再點可重測"
+      audioTestButton.textContent = audio.debugStatus.includes("測試音已啟動")
+        ? "測試音已啟動，再點可重測"
         : "測試未成功，再點重測";
     }).catch(() => { audioTestButton.textContent = "測試失敗，再點重測"; });
   });
