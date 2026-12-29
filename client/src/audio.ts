@@ -89,6 +89,7 @@ export class Sound {
       return;
     }
     if (ctx.state !== "running") return;
+    this.contextError = "";
     if (this.wantBgm >= 0) { const n = this.wantBgm; this.wantBgm = -1; this.playBgm(n); }
     // 解鎖前發生的按鈕／戰鬥音效先排隊，解鎖後補播，避免第一下觸控被丟掉。
     const queued = this.pendingSe.splice(0);
