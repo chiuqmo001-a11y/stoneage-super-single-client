@@ -926,9 +926,6 @@ export class AssaPanel {
     window.addEventListener("keydown", (e) => {
       if (e.key === "F9") { e.preventDefault(); this.toggle(); }
     });
-    window.addEventListener("resize", placePanelForOrientation);
-    window.addEventListener("orientationchange", placePanelForOrientation);
-
     this.root.style.display = "none"; // 进游戏之前不显示（setVisible）
     // 依方向切換掛載位置：橫向在 4:3 畫布內；直向回到畫布外的瀏覽器視窗層。
     const gameStage = document.querySelector(".stage");
@@ -941,6 +938,8 @@ export class AssaPanel {
       applyZoom();
     };
     placePanelForOrientation();
+    window.addEventListener("resize", placePanelForOrientation);
+    window.addEventListener("orientationchange", placePanelForOrientation);
     if (window.innerWidth < 1120) {
       this.collapsed = true;
       this.root.classList.add("collapsed");
