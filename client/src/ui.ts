@@ -43,7 +43,7 @@ export interface Text { x: number; y: number; text: string; color: string; size?
 interface Hit { id: string; x1: number; y1: number; x2: number; y2: number; }
 export interface Box { x1: number; y1: number; x2: number; y2: number; color: string; fill: boolean; }
 /** 直接画在 2D 覆盖层上的小画布（自动地图这种逐像素画的东西），在方框与文字之前 */
-export interface Pic { canvas: HTMLCanvasElement; x: number; y: number; }
+export interface Pic { canvas: HTMLCanvasElement; x: number; y: number; scale?: number; }
 
 // 地圖寬度可擴展，但既有 800×600 介面始終以原點為中央區域的左上角。
 export let sceneWidth = 800;
@@ -279,7 +279,7 @@ export class Ui {
       return !hit(t.x - 3, t.y - 3, t.x + w + 3, t.y + size + 3);
     });
     const boxes = this.boxes.slice(0, m.b).filter((b) => !hit(b.x1, b.y1, b.x2, b.y2));
-    const pics = this.pics.slice(0, m.p).filter((p) => !hit(p.x, p.y, p.x + p.canvas.width, p.y + p.canvas.height));
+    const pics = this.pics.slice(0, m.p).filter((p) => !hit(p.x, p.y, p.x + p.canvas.width * (p.scale ?? 1), p.y + p.canvas.height * (p.scale ?? 1)));
     if (texts.length === m.t && boxes.length === m.b && pics.length === m.p) return;
     this.texts = texts.concat(this.texts.slice(m.t)); m.t = texts.length;
     this.boxes = boxes.concat(this.boxes.slice(m.b)); m.b = boxes.length;
@@ -326,6 +326,18 @@ export class Ui {
     const on = this.hovered(id);
     if (on && highlight) this.box(x1, y1, x2, y2, boxColor(), false);
     return on;
+  }
+
+  /** 只變換剛加入的既有圖、框、文字、點擊範圍；不改其他 UI 或指針座標。 */
+  markGroup() { return { q: this.quads.length, p: this.pics.length, b: this.boxes.length, h: this.hits.length, t: this.texts.length }; }
+  transformGroup(start: ReturnType<Ui["markGroup"]>, scale: number, dx: number, dy: number) {
+    if (scale === 1 && dx === 0 && dy === 0) return;
+    const X = (x: number) => x * scale + dx, Y = (y: number) => y * scale + dy;
+    for (let i = start.q; i < this.quads.length; i++) { const q = this.quads[i]; q.x = X(q.x); q.y = Y(q.y); q.scale = (q.scale ?? 1) * scale; }
+    for (let i = start.p; i < this.pics.length; i++) { const p = this.pics[i]; p.x = X(p.x); p.y = Y(p.y); p.scale = (p.scale ?? 1) * scale; }
+    for (let i = start.b; i < this.boxes.length; i++) { const b = this.boxes[i]; b.x1 = X(b.x1); b.y1 = Y(b.y1); b.x2 = X(b.x2); b.y2 = Y(b.y2); }
+    for (let i = start.h; i < this.hits.length; i++) { const h = this.hits[i]; h.x1 = X(h.x1); h.y1 = Y(h.y1); h.x2 = X(h.x2); h.y2 = Y(h.y2); }
+    for (let i = start.t; i < this.texts.length; i++) { const t = this.texts[i]; t.x = X(t.x); t.y = Y(t.y); t.size = (t.size ?? FONT_SIZE) * scale; }
   }
 
   /** StockFontBuffer：左上角对齐。给了 id 则文字可点击，悬停时照原版（hitFlag 2）加闪烁框 (x-3, y-4)–(x+宽+2, y+字高+4) */
@@ -442,7 +454,10 @@ export function fitOverlay(canvas: HTMLCanvasElement, ctx: CanvasRenderingContex
  * 这里改成一圈贴着字的深色描边（四周一样粗），字形不偏、浅色地面上也清楚 */
 export function drawOverlay(ctx: CanvasRenderingContext2D, ui: Ui) {
   ctx.imageSmoothingEnabled = false;
-  for (const p of ui.pics) ctx.drawImage(p.canvas, p.x, p.y);
+  for (const p of ui.pics) {
+    if (p.scale === undefined) ctx.drawImage(p.canvas, p.x, p.y);
+    else ctx.drawImage(p.canvas, p.x, p.y, p.canvas.width * p.scale, p.canvas.height * p.scale);
+  }
   for (const b of ui.boxes) {
     if (b.fill) { ctx.fillStyle = b.color; ctx.fillRect(b.x1, b.y1, b.x2 - b.x1, b.y2 - b.y1); }
     else { ctx.strokeStyle = b.color; ctx.lineWidth = 1; ctx.strokeRect(b.x1 + 0.5, b.y1 + 0.5, b.x2 - b.x1 - 1, b.y2 - b.y1 - 1); }

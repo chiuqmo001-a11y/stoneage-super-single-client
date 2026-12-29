@@ -11,7 +11,7 @@ import { LineScreen, CharSelectScreen, LoginScreen, type App, type Screen, CG } 
 import { FONT, FONT_FAMILY, FONT_SIZE, HIDE_POST25_UI, InputBox, Mouse, NPC_BTN, Ui, coveredBy, drawOverlay, fitOverlay, fitView, sceneWidth, sceneInset, setFieldViewport, measure, npcButtons, splitBytes, statusLineText, type Rect } from "./ui.ts";
 import { FONT_PAL, Menus, chatPhrase, saveSettings, settings } from "./menus.ts";
 import { ACTION_KEYS } from "./actions.ts";
-import { ETC, FieldPanel } from "./fieldpanel.ts";
+import { ETC, FieldPanel, DESKTOP_FIELD_PANEL, mobileFieldPanelLayout } from "./fieldpanel.ts";
 import { TileColors } from "./worldmap.ts";
 import { BattleScreen } from "./battle.ts";
 import { Shop } from "./shop.ts";
@@ -1157,7 +1157,12 @@ class FieldScreen implements Screen {
     const labels: Label[] = [];
     ui.quads.push(...f.build(now, sceneWidth, 600, labels, 400));
     // 格子光标（CG_GRID_CURSOR，DISP_PRIO_GRID：画在地图和角色之上）；跟随模式下不显示
-    if (grid && !this.moveMode) { const [gx, gy] = f.gridToScreen(grid[0], grid[1], now, 400, 324); ui.image(CG.GRID_CURSOR, gx, gy); }
+    if (grid && !this.moveMode) {
+      const [gx, gy] = f.gridToScreen(grid[0], grid[1], now, 400, 324);
+      const group = ui.markGroup(), zoom = f.cameraZoom;
+      ui.image(CG.GRID_CURSOR, gx, gy);
+      ui.transformGroup(group, zoom, gx * (1 - zoom), gy * (1 - zoom));
+    }
     ui.bottomBar(); // 最下面的木纹底条：盖在地图上、垫在所有窗口下
     // 名字、聊天、楼层名都画在 2D 覆盖层（永远在窗口图上面），原版却在最底层（FONT_PRIO_BACK）会被窗口盖住：
     // 碰到窗口的就不画。遮挡区 = 上一帧画出的窗口（menus.rects，含道具说明浮窗、上方按钮列）+ 聊天记录窗口
@@ -1207,13 +1212,19 @@ class FieldScreen implements Screen {
     // 任何窗口开着（含 ESC 系统菜单的子窗口、快捷传送窗、上方按钮的选单 / 游戏设定、聊天记录、对话框）都不画，免得压在窗口上
     const s = f.self;
     const anyWindow = this.menus.windowOpen() || this.panel.etcOpen || this.chatWnd || modal !== null;
+    let panelLayout = DESKTOP_FIELD_PANEL;
+    if (f.cameraZoom !== 1) {
+      const view = canvas.getBoundingClientRect(), assa = document.getElementById("assa-panel")?.getBoundingClientRect();
+      const assaLeft = assa && assa.width > 0 && view.width > 0 ? (assa.left - view.left) * sceneWidth / view.width - inset : Infinity;
+      panelLayout = mobileFieldPanelLayout(sceneWidth, assaLeft);
+    }
     if (s && !anyWindow) {
       const label = `${f.floorName}  ${s.x},${s.y}`;
-      ui.text(792 - measure(label), 68, label, FONT.WHITE);
+      ui.text(panelLayout.rightX - 8 - measure(label), panelLayout.rightY + 63 * panelLayout.scale + 5, label, FONT.WHITE);
     }
     this.menus.systemAbove = modal !== null; // NPC 窗口开着：ESC 菜单留到 drawModal 之后再画（盖在 NPC 窗口上面）
     this.menus.frame();
-    this.panel.frame(this.menus.rects);
+    this.panel.frame(this.menus.rects, panelLayout);
     if (this.chatWnd) this.chatWindow();
     if (keyPressed.has("Ctrl+q") && !modal && !this.input) this.panel.toggleEtc(); // JOY_CTRL_Q：游戏设定
   }
@@ -1295,7 +1306,7 @@ function runFrame(now: number) {
     mouse.x = mouse.y = -1;
     mouse.down = mouse.clicked = mouse.rightClicked = false;
   }
-  if (field) field.viewportWidth = sceneWidth;
+  if (field) { field.viewportWidth = sceneWidth; field.cameraZoom = wide ? 1.2 : 1; }
   ui.begin();
   // NPC 窗口和 ESC 菜单同时开着时，ESC 菜单在最上面：Esc 先关它，不让 NPC 窗口抢到这一下
   if (modal && activeMenus?.systemOpen && keyPressed.has("Escape")) { activeMenus.closeSystem(); uiSe(203); keyPressed.delete("Escape"); }

@@ -233,6 +233,7 @@ export class Field {
   self: Actor | null = null;
   actors = new Map<number, Actor>();
   wantDir = -1;
+  cameraZoom = 1; // 僅手機橫向場景放大，地圖資料與移動規則保持原樣。
   viewportWidth = 800; // 手機橫向只擴展地形預載，伺服器實體同步規則不變。
   target: [number, number, avoidWarps?: boolean] | null = null;
   /**
@@ -694,12 +695,12 @@ export class Field {
   /** 格子 → 屏幕（相对主角的绘制位置），与 build() 用同一投影 */
   gridToScreen(gx: number, gy: number, now: number, cx: number, cy: number): [number, number] {
     const [px, py] = this.self!.pos(now);
-    return [cx + (gx - px + (gy - py)) * 32, cy + (gy - py - (gx - px)) * 24];
+    return [cx + (gx - px + (gy - py)) * 32 * this.cameraZoom, cy + (gy - py - (gx - px)) * 24 * this.cameraZoom];
   }
 
   screenToGrid(sx: number, sy: number, cx: number, cy: number): [number, number] {
     const [px, py] = this.self!.pos(performance.now());
-    const a = (sx - cx) / 32, b = (sy - cy) / 24;
+    const a = (sx - cx) / (32 * this.cameraZoom), b = (sy - cy) / (24 * this.cameraZoom);
     return [Math.round(px + (a - b) / 2), Math.round(py + (a + b) / 2)];
   }
 
@@ -741,7 +742,7 @@ export class Field {
     const s = this.self;
     if (!s || this.floor < 0) return out;
     const [px, py] = s.pos(now);
-    const cy = H / 2 + 24, left = cx - W / 2;
+    const cy = H / 2 + 24, left = cx - W / 2, labelStart = labels.length;
     const sx = (x: number, y: number) => cx + (x - px + (y - py)) * 32;
     const sy = (x: number, y: number) => cy + (y - py - (x - px)) * 24;
     const R = fieldViewRadius(W) + 2;
@@ -864,6 +865,14 @@ export class Field {
       out.push(o.q);
       for (const c of after.get(i) ?? []) out.push(c.q);
     });
+    // 同一鏡頭縮放用於地形、人物外框與名字錨點；先完成原有遮擋排序，再變換顯示座標。
+    const zoom = this.cameraZoom;
+    if (zoom !== 1) {
+      const X = (x: number) => cx + (x - cx) * zoom, Y = (y: number) => cy + (y - cy) * zoom;
+      for (const q of out) { q.x = X(q.x); q.y = Y(q.y); q.scale = zoom; }
+      for (const r of this.actorRects) { r[1] = X(r[1]); r[2] = Y(r[2]); r[3] = X(r[3]); r[4] = Y(r[4]); }
+      for (let i = labelStart; i < labels.length; i++) { labels[i].x = X(labels[i].x); labels[i].y = Y(labels[i].y); }
+    }
     return out;
   }
 

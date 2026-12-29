@@ -5,7 +5,7 @@
 // 非整数倍放大时既不糊也没有宽窄不一的像素；缩小时退化成双线性（近似面积平均），比浏览器把 800×600 的画布拉伸要清楚。
 
 export interface Texture { tex: WebGLTexture; indexed: boolean; w: number; h: number; }
-export interface Quad { tex: Texture; x: number; y: number; u: number; v: number; w: number; h: number; }
+export interface Quad { tex: Texture; x: number; y: number; u: number; v: number; w: number; h: number; scale?: number; }
 
 const VS = `#version 300 es
 in vec2 aPos; in vec2 aUv; out vec2 vUv; uniform vec2 uView;
@@ -208,7 +208,8 @@ export class Renderer {
     let o = 0;
     const inset = (W - SCENE_W) / 2;
     for (const q of quads) {
-      const x0 = q.x + inset, y0 = q.y, x1 = x0 + q.w, y1 = q.y + q.h, u0 = q.u, v0 = q.v, u1 = q.u + q.w, v1 = q.v + q.h;
+      const scale = q.scale ?? 1; // 只放大目的矩形，圖集取樣範圍不變
+      const x0 = q.x + inset, y0 = q.y, x1 = x0 + q.w * scale, y1 = q.y + q.h * scale, u0 = q.u, v0 = q.v, u1 = q.u + q.w, v1 = q.v + q.h;
       v[o] = x0; v[o + 1] = y0; v[o + 2] = u0; v[o + 3] = v0;
       v[o + 4] = x1; v[o + 5] = y0; v[o + 6] = u1; v[o + 7] = v0;
       v[o + 8] = x0; v[o + 9] = y1; v[o + 10] = u0; v[o + 11] = v1;

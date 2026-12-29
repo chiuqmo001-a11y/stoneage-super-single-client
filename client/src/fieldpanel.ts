@@ -29,6 +29,20 @@ const EXTRA_Y = 4, EXTRA_X = [194, 225, 256, 287, 318].map((x) => x - BTN_SHIFT 
 // PLAQUE_CUT = 292 = 最后一个钮（相簿）右缘 284 + 8，右端留 8 像素石面，和钮左移（BTN_SHIFT）之前的松紧一样；
 // 以前是 324（名片钮删掉、钮左移 32 以后没跟着收），石板右端多出 32 像素空石面。
 const PLAQUE_CUT = 292, PLAQUE_EDGE = 14;
+export interface FieldPanelLayout { scale: number; leftX: number; rightX: number; rightY: number; }
+export const DESKTOP_FIELD_PANEL: FieldPanelLayout = { scale: 1, leftX: 0, rightX: 800, rightY: 0 };
+
+/** 手機橫向保留兩組原有圖示，盡量避開右上方既有 ASSA 面板。 */
+export function mobileFieldPanelLayout(width: number, assaLeft: number): FieldPanelLayout {
+  const inset = (width - 800) / 2, leftX = -inset + 8;
+  const edge = 800 + inset - 8;
+  const rightX = Math.min(edge, assaLeft - 8);
+  const space = rightX - leftX;
+  if (space >= 482) return { scale: Math.min(1.5, (space - 12) / 470), leftX, rightX, rightY: 0 };
+  // 狹窄或面板展開時，兩組錯開高度，不互相覆蓋。
+  const scale = Math.max(1, Math.min(1.5, space / 306));
+  return { scale, leftX, rightX: Math.min(edge, leftX + 164 * scale), rightY: 54 * scale + 8 };
+}
 
 // 图示（每格 1 像素，# 为图示）：人物（状态）、脚印（宠物）。放在钮里面 22×23 的石底中间
 const ICON_STATUS = [
@@ -244,14 +258,17 @@ export class FieldPanel {
 
   toggleEtc() { this.etcOpen = !this.etcOpen; this.channelPage = false; }
 
-  frame(rects: [number, number, number, number][]) {
+  frame(rects: [number, number, number, number][], layout = DESKTOP_FIELD_PANEL) {
     if (this.pendingFs && performance.now() - this.pushAt >= PUSH_WAIT) { this.pendingFs = false; this.pushAt = performance.now(); this.host.setEtc(this.host.etc()); }
     if (this.etcOpen) this.etcWindow(rects);
     if (this.host.hidden() || this.etcOpen) return;
     const ui = this.host.ui, h = this.host;
     // 原版画在 (148, 27)，但这套资源的 28553 锚点偏了 17 像素（左边出画面、底图上的字和钮错开），右移对齐
+    const leftGroup = ui.markGroup(), { scale, leftX, rightX, rightY } = layout;
+    const mobile = layout !== DESKTOP_FIELD_PANEL;
     this.plaque(148 + 17, 27);
-    rects.push([0, 0, PLAQUE_CUT + PLAQUE_EDGE, 54]);
+    rects.push([leftX, 0, leftX + (PLAQUE_CUT + PLAQUE_EDGE) * scale, 54 * scale]);
+    if (mobile) ui.hitBox(0, 0, PLAQUE_CUT + PLAQUE_EDGE, 54, "fp-left-background", false);
     const tip = (id: string, text: string) => { if (ui.hovered(id)) ui.bottomLine = text; };
     const btn = (img: number, x: number, y: number, id: string, pressed = img + 1) => {
       const down = ui.mouse.down && ui.hovered(id);
@@ -289,10 +306,13 @@ export class FieldPanel {
       tip("fp-album", "宠物相簿。（Ctrl+A）");
     }
 
-    // 右上
+    ui.transformGroup(leftGroup, scale, leftX, 0);
+    // 右上：同一組圖與熱區等比放大，保留原有功能。
+    const rightGroup = ui.markGroup(), rightDx = rightX - 800 * scale;
+    if (mobile) ui.hitBox(RX - 28, 0, RX + 136, 63, "fp-right-background", false);
     ui.image(CG.RIGHT, RX + 54, 33);
     this.amPm(RX + 68, 32);
-    rects.push([RX - 28, 0, RX + 136, 63]);
+    rects.push([(RX - 28) * scale + rightDx, rightY, rightX, rightY + 63 * scale]);
     const f = h.floor();
     const watchOnly = f < 10000 && Math.floor(f / 1000) > 0 && f % 1000 === 7 || f === 130;
     const noJoin = [1008, 1021, 3008, 3021, 10919, 10920, 20711, 20712, 10204].includes(f);
@@ -307,6 +327,7 @@ export class FieldPanel {
     tip("fp-help", "任务查询。");
     if (btn(CG.ACT, RX + 68, 32, "fp-act")) h.actions();
     tip("fp-act", "人物的各种动作。");
+    ui.transformGroup(rightGroup, scale, rightDx, rightY);
   }
 
   /** 左上石板（28553）配合钮的长度：左边画到 PLAQUE_CUT（原图不够长就用中段石面补），再接上原图最右边的石框边 */
