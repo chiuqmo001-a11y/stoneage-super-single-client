@@ -377,7 +377,6 @@ func (w *World) Run(ctx context.Context) {
 				}
 			})
 		}
-		}
 	}
 }
 
