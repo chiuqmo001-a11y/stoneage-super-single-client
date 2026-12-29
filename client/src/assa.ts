@@ -859,8 +859,9 @@ export class AssaPanel {
       const z = this.panelZoom;
       this.root.style.setProperty("--assa-zoom", String(z));
       (this.root.style as unknown as Record<string, string>).zoom = String(z);
-      // ASSA 是遊戲畫布內的 HTML 浮層：以 .stage 為定位父層，不再固定在整個瀏覽器視窗。
-      const stage = this.root.parentElement as HTMLElement | null;
+      // 橫向時外掛放在 4:3 畫布內；直向時回到畫布外，維持原本螢幕右上角位置。
+      const insideStage = window.matchMedia("(orientation: landscape)").matches;
+      const stage = insideStage ? document.querySelector(".stage") as HTMLElement | null : null;
       const stageW = stage?.clientWidth || window.innerWidth;
       const stageH = stage?.clientHeight || window.innerHeight;
       const edge = Math.max(4, Math.round(8 / z));
@@ -925,13 +926,21 @@ export class AssaPanel {
     window.addEventListener("keydown", (e) => {
       if (e.key === "F9") { e.preventDefault(); this.toggle(); }
     });
-    window.addEventListener("resize", () => applyZoom());
+    window.addEventListener("resize", placePanelForOrientation);
+    window.addEventListener("orientationchange", placePanelForOrientation);
 
     this.root.style.display = "none"; // 进游戏之前不显示（setVisible）
-    // 放進遊戲 4:3 stage，跟隨畫布縮放與置中，不再浮在畫布外的黑邊上。
+    // 依方向切換掛載位置：橫向在 4:3 畫布內；直向回到畫布外的瀏覽器視窗層。
     const gameStage = document.querySelector(".stage");
     if (!gameStage) throw new Error("找不到遊戲 .stage 畫布容器");
-    gameStage.appendChild(this.root);
+    const placePanelForOrientation = () => {
+      const landscape = window.matchMedia("(orientation: landscape)").matches;
+      const target = landscape ? gameStage : document.body;
+      if (this.root.parentElement !== target) target.appendChild(this.root);
+      this.root.classList.toggle("inside-stage", landscape);
+      applyZoom();
+    };
+    placePanelForOrientation();
     if (window.innerWidth < 1120) {
       this.collapsed = true;
       this.root.classList.add("collapsed");
@@ -3315,7 +3324,7 @@ export class AssaPanel {
       #assa-panel, #assa-panel * { box-sizing: border-box; }
       #assa-panel {
         --assa-zoom: 1.2;
-        position: absolute; right: 8px; top: 8px;
+        position: fixed; right: 8px; top: 8px;
         width: min(430px, calc((100vw - 24px) / var(--assa-zoom)));
         height: calc((100dvh - 18px) / var(--assa-zoom));
         max-height: calc((100dvh - 18px) / var(--assa-zoom));
@@ -3323,6 +3332,7 @@ export class AssaPanel {
         color: #eaecef; font: 13px/1.42 system-ui, -apple-system, sans-serif; z-index: 9999;
         display: flex; flex-direction: column; overflow: hidden; box-shadow: 0 8px 28px rgba(0,0,0,0.75);
       }
+      #assa-panel.inside-stage { position: absolute; }
       #assa-panel.collapsed { width: auto !important; height: auto !important; max-height: none !important; }
       #assa-panel.collapsed .assa-tabs, #assa-panel.collapsed .assa-body { display: none; }
       .assa-header {
