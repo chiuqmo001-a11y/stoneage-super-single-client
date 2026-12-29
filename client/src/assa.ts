@@ -843,8 +843,13 @@ export class AssaPanel {
     hdrBtns.style.display = "flex";
     hdrBtns.style.gap = "5px";
     try {
-      const z = parseFloat(localStorage.getItem("sa.assa.zoom") ?? "1.2");
+      const savedZoom = localStorage.getItem("sa.assa.zoom");
+      const z = parseFloat(savedZoom ?? "1.2");
       if (z >= 0.95 && z <= 1.55) this.panelZoom = z;
+      // 手機橫向若仍停在 100%，預設提升至 150%；使用者之後仍可用標題列按鈕自行切換。
+      if (window.matchMedia("(orientation: landscape) and (pointer: coarse)").matches && (!savedZoom || z <= 1.0)) {
+        this.panelZoom = 1.5;
+      }
     } catch { /* ignore */ }
     const zoomSteps = [1.0, 1.2, 1.35, 1.5];
     const zoomBtn = document.createElement("button");
