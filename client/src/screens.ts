@@ -57,17 +57,26 @@ export class LoginScreen implements Screen {
   private id!: InputBox;
   private pass!: InputBox;
   private busy = false;
+  private bgCanvas: HTMLCanvasElement | null = null;
   // H5 新增的两个对话框（原版账号由官网注册、找回密码也在官网）：注册（账号 / 密码 / 确认密码 / 安全码）、找回密码（账号 / 安全码 / 新密码 / 确认）
   private dialog: "register" | "reset" | null = null;
   private fields: InputBox[] = [];
   constructor(app: App) { this.app = app; }
 
   enter() {
-    // 2.5《精灵王传说》CG 42053（640×480 居中偏移 OX=80, OY=60）像素级实测灰底输入栏 rgb(148,148,148)：
-    //   会员帐号: raw x=316..431, y=182..198 -> 800×600: x=396..511, y=242..258 (w=116, h=17)
-    //   会员密码: raw x=316..431, y=213..229 -> 800×600: x=396..511, y=273..289 (w=116, h=17)
-    this.id = new InputBox(this.app.canvas, 398, 242, 112, 17, { maxLength: 16 });
-    this.pass = new InputBox(this.app.canvas, 398, 273, 112, 17, { password: true, maxLength: 64 });
+    // 使用独立 RGBA 登录底图，不覆盖原版索引图集；图片以 640×480 显示在中央。
+    const bg = new Image();
+    bg.onload = () => {
+      const canvas = document.createElement("canvas");
+      canvas.width = 640; canvas.height = 480;
+      canvas.getContext("2d")!.drawImage(bg, 0, 0, 640, 480);
+      this.bgCanvas = canvas;
+    };
+    bg.onerror = () => { this.bgCanvas = null; };
+    bg.src = "/assets/login-family.webp?v=20261229-1";
+    // 依新底圖灰色輸入欄位置（以原圖等比例放大至 640×480，再置中）。
+    this.id = new InputBox(this.app.canvas, 486, 244, 145, 18, { maxLength: 16 });
+    this.pass = new InputBox(this.app.canvas, 486, 282, 145, 18, { password: true, maxLength: 64 });
     for (const box of [this.id, this.pass]) box.el.addEventListener("keydown", (e) => {
       if (this.msgOpen || this.dialog) return;
       if (e.key === "Enter") { e.preventDefault(); if (box === this.id) this.pass.focus(); else this.submit("Login"); }
@@ -77,29 +86,30 @@ export class LoginScreen implements Screen {
     setTimeout(() => (this.id.value ? this.pass : this.id).focus(), 0);
   }
 
-  leave() { this.id.remove(); this.pass.remove(); this.closeDialog(); }
+  leave() { this.bgCanvas = null; this.id.remove(); this.pass.remove(); this.closeDialog(); }
 
   frame() {
     const ui = this.app.ui;
-    ui.image(CG.ID_PASS, 400, 300);
+    if (this.bgCanvas) ui.pic(this.bgCanvas, 80, 60);
+    else ui.image(CG.ID_PASS, 400, 300);
     if (this.dialog) { this.dialogFrame(); return; }
-    // 输入框所在的横条，点击时把焦点给对应输入框（精确对齐 42053 底图灰框 x=396..511）
-    if (ui.hitBox(395, 241, 513, 260, "id", false) && ui.clicked("id")) this.id.focus();
-    if (ui.hitBox(395, 272, 513, 291, "pass", false) && ui.clicked("pass")) this.pass.focus();
+    // 新底图的会员账号、会员密码灰框点击区域。
+    if (ui.hitBox(482, 241, 636, 266, "id", false) && ui.clicked("id")) this.id.focus();
+    if (ui.hitBox(482, 279, 636, 304, "pass", false) && ui.clicked("pass")) this.pass.focus();
     // 2.5 登录图 42053 本身已绘制 OK / QUIT 泡泡字样，不再叠加文字，仅保留精准悬停热区框！
     // 两个泡泡斜着叠在一起：以 y = 370 为界上下切开，热区不重叠（以前点 OK 的右下角会点到 QUIT，把账号密码清空）
-    const ok = ui.hitBox(326, 314, 438, 370, "ok", true);
-    const quit = ui.hitBox(402, 370, 512, 412, "quit", true);
+    const ok = ui.hitBox(340, 310, 448, 376, "ok", true);
+    const quit = ui.hitBox(410, 376, 535, 435, "quit", true);
     if (ok) ui.bottomLine = "进入石器时代 2.5 精灵王传说。";
     if (quit) ui.bottomLine = "清空输入。";
     if (ui.clicked("ok")) this.submit("Login");
     if (ui.clicked("quit")) { this.id.value = ""; this.pass.value = ""; this.id.focus(); }
     // H5 新增：注册新账号与找回密码（深色半透底衬，保证在 2.5 海滩背景上清晰易点）
-    ui.box(340, 428, 520, 456, "rgba(0,0,0,0.58)", true);
-    ui.box(340, 428, 520, 456, "rgba(255,216,74,0.45)", false);
-    if (ui.textButton(352, 435, "注册新账号", FONT.YELLOW, "register")) this.openDialog("register");
+    ui.box(340, 548, 520, 576, "rgba(0,0,0,0.58)", true);
+    ui.box(340, 548, 520, 576, "rgba(255,216,74,0.45)", false);
+    if (ui.textButton(352, 555, "注册新账号", FONT.YELLOW, "register")) this.openDialog("register");
     if (ui.hovered("register")) ui.bottomLine = "填写账号、密码与安全码注册新账号。";
-    if (ui.textButton(446, 435, "找回密码", FONT.AQUA, "reset")) this.openDialog("reset");
+    if (ui.textButton(446, 555, "找回密码", FONT.AQUA, "reset")) this.openDialog("reset");
     if (ui.hovered("reset")) ui.bottomLine = "用注册时填的安全码重设密码。";
   }
 
