@@ -443,7 +443,11 @@ func (w *World) post(f func()) {
 }
 
 func (w *World) drain() {
-	for {
+	// 跨线路事件可能在处理时继续投递新事件。若事件互相触发形成持续队列，
+	// 不可让 drain 永久占住唯一的世界协程；每轮最多处理 256 个，剩余的交回 Run。
+	const maxEventsPerDrain = 256
+	processed := 0
+	for processed < maxEventsPerDrain {
 		w.inboxMu.Lock()
 		fs := w.inbox
 		w.inbox = nil
@@ -451,8 +455,26 @@ func (w *World) drain() {
 		if len(fs) == 0 {
 			return
 		}
-		for _, f := range fs {
+		for i, f := range fs {
 			w.safe(f)
+			processed++
+			if processed == maxEventsPerDrain {
+				// 把本批尚未处理的事件放回队首，保持先入先出。
+				w.inboxMu.Lock()
+				pending := make([]func(), 0, len(fs)-i-1+len(w.inbox))
+				pending = append(pending, fs[i+1:]...)
+				pending = append(pending, w.inbox...)
+				w.inbox = pending
+				hasPending := len(w.inbox) > 0
+				w.inboxMu.Unlock()
+				if hasPending {
+					select {
+					case w.wake <- struct{}{}:
+					default:
+					}
+				}
+				return
+			}
 		}
 	}
 }
