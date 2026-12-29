@@ -39,6 +39,17 @@ export class Sound {
   private lastSe = new Map<number, number>();
   private pendingSe: { no: number; x: number }[] = [];
   private voices = 0;
+  private loadStatus = new Map<string, string>();
+  private contextError = "";
+  private lastSeNo = -1;
+
+  /** ?debug 用：直接在 iPhone 畫面顯示音訊引擎與最近的素材載入結果。 */
+  get debugStatus(): string {
+    const s = this.settings();
+    const recent = [...this.loadStatus.entries()].slice(-3)
+      .map(([name, state]) => `${name} ${state}`).join(" | ");
+    return `ctx=${this.ctx?.state ?? "未建立"} ${this.ctx ? `${this.ctx.sampleRate}Hz` : ""} BGM=${this.bgmNo}/待播${this.wantBgm} SE=${this.lastSeNo} queue=${this.pendingSe.length} 音量=${s.mute ? "靜音" : `BGM${s.bgmVolume}/SE${s.seVolume}`} ${this.contextError} ${recent}`;
+  }
   private ambient = new Map<number, { voice: Voice; se: number; pan: number; vol: number }>();
 
   constructor(root: string, settings: () => AudioSettings) {
@@ -58,16 +69,22 @@ export class Sound {
 
   private async unlock(): Promise<void> {
     if (!this.ctx) {
-      const ctx = new AudioContext();
-      this.ctx = ctx;
-      this.master = ctx.createGain();
-      this.master.connect(ctx.destination);
-      this.apply();
+      try {
+        const ctx = new AudioContext();
+        this.ctx = ctx;
+        this.master = ctx.createGain();
+        this.master.connect(ctx.destination);
+        this.apply();
+      } catch (e) {
+        this.contextError = `AudioContext 建立失敗：${String(e)}`;
+        return;
+      }
     }
     const ctx = this.ctx;
     try {
       if (ctx.state !== "running") await ctx.resume();
-    } catch {
+    } catch (e) {
+      this.contextError = `resume 失敗：${String(e)}`;
       // Safari 若尚未接受這次手勢，保留監聽，等下一次點擊／觸控再試。
       return;
     }
@@ -103,8 +120,21 @@ export class Sound {
   private load(path: string): Promise<AudioBuffer | null> {
     let p = this.buffers.get(path);
     if (!p) {
-      p = fetch(`${this.root}audio/${path}.ogg`).then((r) => r.ok ? r.arrayBuffer() : Promise.reject(r.status))
-        .then((b) => this.ctx!.decodeAudioData(b)).catch(() => null);
+      this.loadStatus.set(path, "載入中");
+      p = fetch(`${this.root}audio/${path}.ogg`).then(async (r) => {
+        const type = r.headers.get("content-type") ?? "content-type 未提供";
+        if (!r.ok) throw new Error(`HTTP ${r.status} (${type})`);
+        const bytes = await r.arrayBuffer();
+        if (!bytes.byteLength) throw new Error(`空檔案 (${type})`);
+        this.loadStatus.set(path, `HTTP ${r.status} ${type} ${bytes.byteLength}B，解碼中`);
+        return this.ctx!.decodeAudioData(bytes);
+      }).then((buf) => {
+        this.loadStatus.set(path, `解碼成功 ${buf.duration.toFixed(2)}s`);
+        return buf;
+      }).catch((e) => {
+        this.loadStatus.set(path, `失敗：${String(e)}`);
+        return null;
+      });
       this.buffers.set(path, p);
     }
     return p;
@@ -194,6 +224,7 @@ export class Sound {
 
   /** play_se：x 是画面横座标（不给就在正中） */
   se(no: number, x = 400) {
+    this.lastSeNo = no;
     if (this.settings().mute) return;
     if (!this.ctx || this.ctx.state !== "running") {
       // 只保留最近 24 個不同音效請求，避免鎖定期間無限制累積。
