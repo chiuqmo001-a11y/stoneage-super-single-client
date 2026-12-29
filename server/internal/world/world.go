@@ -8,6 +8,7 @@ import (
 	"hash/fnv"
 	"log/slog"
 	"math/rand/v2"
+	"runtime"
 	"runtime/debug"
 	"slices"
 	"strings"
@@ -383,7 +384,10 @@ func (w *World) Run(ctx context.Context) {
 // runWatched 由独立计时器观察同步世界任务；任务超过 2 秒仍未返回时记录名称，便于定位整线停顿点。
 func (w *World) runWatched(name string, f func()) {
 	watch := time.AfterFunc(2*time.Second, func() {
-		w.log.Error("世界任务处理超过 2 秒，可能阻塞整条线路", "task", name)
+		buf := make([]byte, 1<<20)
+		n := runtime.Stack(buf, true)
+		w.log.Error("世界任务处理超过 2 秒，可能阻塞整条线路",
+			"task", name, "goroutines", string(buf[:n]))
 	})
 	defer watch.Stop()
 	f()
