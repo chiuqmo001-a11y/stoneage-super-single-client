@@ -478,11 +478,12 @@ export function drawOverlay(ctx: CanvasRenderingContext2D, ui: Ui) {
   ctx.miterLimit = 2;
   ctx.lineWidth = 2.5;
   ctx.strokeStyle = "rgba(0,0,0,0.8)";
-  let lastSize = -1;
+  let lastSize = -1, lastWeight = -1;
   let lastAlign: CanvasTextAlign | "" = "";
   for (const t of ui.texts) {
     const size = t.size ?? FONT_SIZE;
-    if (size !== lastSize) { ctx.font = `${t.weight ?? 400} ${size}px ${FONT_FAMILY}`; lastSize = size; }
+    const weight = t.weight ?? 400;
+    if (size !== lastSize || weight !== lastWeight) { ctx.font = `${weight} ${size}px ${FONT_FAMILY}`; lastSize = size; lastWeight = weight; }
     ctx.lineWidth = t.strokeWidth ?? 2.5;
     let x = t.x, text = t.text, align = t.align ?? "left";
     if (align === "left" && (text.startsWith(" ") || text.endsWith(" "))) {
