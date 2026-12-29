@@ -114,10 +114,13 @@ export class Sound {
       gain.gain.exponentialRampToValueAtTime(0.18, ctx.currentTime + 0.025);
       gain.gain.setValueAtTime(0.18, ctx.currentTime + 0.28);
       gain.gain.exponentialRampToValueAtTime(0.0001, ctx.currentTime + 0.42);
-      osc.connect(gain).connect(this.master);
+      // 診斷時繞過遊戲 Master Gain，直接連到 AudioContext.destination；
+      // 這可排除遊戲總音量／靜音節點造成的無聲。
+      osc.connect(gain).connect(ctx.destination);
       osc.start();
-      osc.stop(ctx.currentTime + 0.43);
-      this.outputTestStatus = "測試音已送至 destination（660Hz）";
+      osc.stop(ctx.currentTime + 0.65);
+      const masterGain = this.master.gain.value;
+      this.outputTestStatus = `直連 destination 已送出 660Hz（Master=${masterGain.toFixed(2)}，mute=${this.settings().mute ? "是" : "否"}）`;
       osc.onended = () => { osc.disconnect(); gain.disconnect(); };
     } catch (e) {
       this.outputTestStatus = `測試失敗：${String(e)}`;
