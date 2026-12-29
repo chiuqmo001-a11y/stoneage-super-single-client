@@ -39,8 +39,8 @@ export function mobileFieldPanelLayout(width: number, assaLeft: number, assaRigh
   const rightX = Math.min(edge, assaLeft - 8);
   const space = rightX - leftX;
   const leftScale = Math.min(1.5, Math.max(1, (space - 12) / 306));
-  const controlsX = assaLeft + Math.max(4, (assaRight - assaLeft - 100) / 2);
-  const controlsY = assaBottom + 4;
+  const controlsX = Number.isFinite(assaLeft) ? assaLeft + Math.max(4, (assaRight - assaLeft - 100) / 2) : Math.max(4, width - 110);
+  const controlsY = Number.isFinite(assaLeft) ? assaBottom + 4 : 54;
   if (space >= 482) return { scale: 1, leftScale, leftX, rightX, rightY: 0, controlsX, controlsY };
   // 狹窄或面板展開時，兩組錯開高度，不互相覆蓋。
   const scale = Math.max(1, Math.min(1.5, space / 306));
