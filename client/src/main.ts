@@ -1363,6 +1363,7 @@ let closePendingAt = 0;       // 窗口数减少的时刻（关窗口的声音�
 const DEBUG = params.has("debug");
 const hud = document.getElementById("hud"); // ?debug 的效能数据（index.html #hud，平常是空的、不显示）
 let hudText = "";
+if (DEBUG && hud) hud.addEventListener("click", () => { void audio.testOutput(); });
 
 let lastRafAt = 0; // 浏览器上一次按画面刷新叫到 frame 的时刻（performance.now）：后台保活看它判断画面刷新是不是停了
 function frame(now: number) {
