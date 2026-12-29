@@ -61,7 +61,7 @@ const mouse = new Mouse();
 mouse.attach(canvas);
 const ui = new Ui(assets, mouse);
 // 僅短邊為手機尺寸的觸控橫向畫面，桌面與直向維持原樣。
-const phoneLandscape = matchMedia("(orientation: landscape) and (pointer: coarse) and (max-height: 600px)");
+const phoneLandscape = matchMedia("(orientation: landscape) and (pointer: coarse)");
 const touchChat = matchMedia("(pointer: coarse)");
 
 // ---------------------------------------------------------------------------
@@ -1367,8 +1367,8 @@ function frame(now: number) {
 }
 function runFrame(now: number) {
   const workAt = performance.now();
-  // 手機橫向也維持原生 4:3 畫布；不把場景拉寬成 16:9，也不改動上方工具列座標。
-  const wide = false;
+  // 觸控裝置橫向時依可視區完整適配，但畫布固定 4:3；直向與桌面維持原版配置。
+  const wide = screen instanceof FieldScreen && phoneLandscape.matches;
   if (setFieldViewport(canvas, wide)) {
     // 旋轉或切換地圖時丟棄舊座標，避免無意中走動或按到選單。
     mouse.x = mouse.y = -1;
