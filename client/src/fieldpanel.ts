@@ -38,13 +38,14 @@ export function mobileFieldPanelLayout(width: number, assaLeft: number, assaRigh
   const edge = 800 + inset - 8;
   const rightX = Math.min(edge, assaLeft - 8);
   const space = rightX - leftX;
-  const leftScale = Math.min(1.5, Math.max(1, (space - 12) / 306));
-  const controlsX = Number.isFinite(assaLeft) ? assaLeft + Math.max(4, (assaRight - assaLeft - 100) / 2) : Math.max(4, width - 110);
-  const controlsY = Number.isFinite(assaLeft) ? assaBottom + 4 : 54;
+  // 手機版左側整組功能列固定放大 1.5 倍；不要再依剩餘空間計算成 1 倍。
+  const leftScale = 1.5;
+  // 三個獨立功能鈕固定貼在 ASSA 面板右緣下方，避開外掛覆蓋區。
+  const controlsX = Number.isFinite(assaLeft) ? Math.max(4, assaRight - 104) : Math.max(4, width - 112);
+  const controlsY = Number.isFinite(assaLeft) ? assaBottom + 10 : 64;
   if (space >= 482) return { scale: 1, leftScale, leftX, rightX, rightY: 0, controlsX, controlsY };
-  // 狹窄或面板展開時，兩組錯開高度，不互相覆蓋。
-  const scale = Math.max(1, Math.min(1.5, space / 306));
-  return { scale: 1, leftScale: Math.min(1.5, Math.max(1, space / 306)), leftX, rightX: Math.min(edge, leftX + 164), rightY: 54 * scale + 8, controlsX, controlsY };
+  // ASSA 展開或畫面較窄時，右側原面板另移到下一列；左側仍維持 1.5 倍。
+  return { scale: 1, leftScale, leftX, rightX: Math.min(edge, leftX + 164), rightY: 54 + 8, controlsX, controlsY };
 }
 
 // 图示（每格 1 像素，# 为图示）：人物（状态）、脚印（宠物）。放在钮里面 22×23 的石底中间
