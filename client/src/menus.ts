@@ -290,6 +290,8 @@ export class Menus {
     dx += Math.max(0, 4 - (bounds[0] * scale + dx)) - Math.max(0, bounds[2] * scale + dx - 796);
     dy += Math.max(0, 4 - (bounds[1] * scale + dy)) - Math.max(0, bounds[3] * scale + dy - 596);
     this.ui.transformGroup(start, scale, dx, dy);
+    // 放大後使用較清晰的半粗體與較細描邊，避免小字被黑色外框糊住。
+    this.ui.clarifyTextGroup(start, 600, 1.75);
     for (let i = rectStart; i < this.rects.length; i++) {
       const r = this.rects[i];
       this.rects[i] = [r[0] * scale + dx, r[1] * scale + dy, r[2] * scale + dx, r[3] * scale + dy];
