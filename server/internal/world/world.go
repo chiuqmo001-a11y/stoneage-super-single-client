@@ -352,28 +352,42 @@ func (w *World) Run(ctx context.Context) {
 			}
 			return
 		case f := <-w.cmds:
-			f() // Do 包好的，里面已经 safe
+			w.runWatched("玩家/世界命令", f) // Do 包好的，里面已经 safe
 		case <-w.wake:
-			w.drain()
+			w.runWatched("跨线路事件队列", w.drain)
 		case <-save.C:
-			w.safe(w.saveAll)
+			w.runWatched("定时存档", func() { w.safe(w.saveAll) })
 		case <-busTick.C:
-			w.safe(w.tickBuses)
+			w.runWatched("巴士/飞机更新", func() { w.safe(w.tickBuses) })
 		case <-stayTick.C:
-			w.safe(w.tickStayEncount)
-			w.safe(w.tickCasino) // 伊甸游乐场的轮盘、竞速、十八豆（casino.go）
+			w.runWatched("原地遇敌/赌场更新", func() {
+				w.safe(w.tickStayEncount)
+				w.safe(w.tickCasino) // 伊甸游乐场的轮盘、竞速、十八豆（casino.go）
+			})
 		case <-clock.C:
-			w.safe(w.updateTimeMen)
-			w.safe(w.sweepGround)
-			w.safe(w.tickPlayers)
-			w.safe(w.tickBountyShout) // 悬赏官：每 10 分钟在公共频道喊一次（psbounty.go）
-			w.safe(w.tickSimWorld)
-			w.safe(w.tickWars)
-			if w.ticks%6 == 0 {
-				w.safe(w.tickSimClanMembers)
-			}
+			w.runWatched("世界时钟批次", func() {
+				w.safe(w.updateTimeMen)
+				w.safe(w.sweepGround)
+				w.safe(w.tickPlayers)
+				w.safe(w.tickBountyShout) // 悬赏官：每 10 分钟在公共频道喊一次（psbounty.go）
+				w.safe(w.tickSimWorld)
+				w.safe(w.tickWars)
+				if w.ticks%6 == 0 {
+					w.safe(w.tickSimClanMembers)
+				}
+			})
+		}
 		}
 	}
+}
+
+// runWatched 由独立计时器观察同步世界任务；任务超过 2 秒仍未返回时记录名称，便于定位整线停顿点。
+func (w *World) runWatched(name string, f func()) {
+	watch := time.AfterFunc(2*time.Second, func() {
+		w.log.Error("世界任务处理超过 2 秒，可能阻塞整条线路", "task", name)
+	})
+	defer watch.Stop()
+	f()
 }
 
 // safe 执行 f；f panic 时记下错误与堆栈、计一次数（Panics），世界协程照常运行：
