@@ -590,14 +590,35 @@ export class Field {
       if (this.pathGoal !== `${this.target}`) {
         const [tx, ty, avoidWarps] = this.target;
         const plan = (solid: boolean) => {
-          const r = routeTo(s.x, s.y, tx, ty, (x, y) => !this.canEnter(x, y) || (solid && this.solidNpcAt(x, y))
-            || (!!avoidWarps && (x !== tx || y !== ty) && this.walk[y * this.width + x] === 3));
-          // 优先用原版路线（接近直线）；原版到不了目标时（遇障碍停下），若 BFS 能绕到就改走 BFS（H5 新增），
-          // 都到不了则按原版走到停下处再转向目标
-          const reaches = (route: number[]) => {
+          const hit = (x: number, y: number) => !this.canEnter(x, y) || (solid && this.solidNpcAt(x, y))
+            || (!!avoidWarps && (x !== tx || y !== ty) && this.walk[y * this.width + x] === 3);
+          const reachesAt = (route: number[], gx: number, gy: number) => {
             const [ex, ey] = route.reduce(([x, y], d) => [x + MOVE[d][0], y + MOVE[d][1]], [s.x, s.y]);
-            return ex === tx && ey === ty;
+            return ex === gx && ey === gy;
           };
+
+          // NPC 本身是不可通行格：不可把它當尋路終點再跑 BFS，否則目標永遠不可達時
+          // BFS 會掃完整個連通地圖，手機主執行緒就像整個遊戲凍結。改以 NPC 周圍
+          // 可站立的八個相鄰格為候選終點，只用有上限的原版直線路徑，不對 NPC 格做全圖搜尋。
+          if (solid && this.solidNpcAt(tx, ty)) {
+            let best: { path: number[]; lastDir: number; score: number } | null = null;
+            for (let d = 0; d < 8; d++) {
+              const gx = tx + MOVE[d][0], gy = ty + MOVE[d][1];
+              if (!this.canEnter(gx, gy) || this.solidNpcAt(gx, gy)) continue;
+              const route = routeTo(s.x, s.y, gx, gy, hit);
+              const reached = reachesAt(route.route, gx, gy);
+              const score = route.route.length + (reached ? 0 : 10000);
+              if (!best || score < best.score) best = { path: route.route, lastDir: route.lastDir, score };
+              if (reached && route.route.length === 0) break;
+            }
+            return best
+              ? { path: best.path, finalDir: best.lastDir, ok: best.score < 10000 }
+              : { path: [], finalDir: -1, ok: false };
+          }
+
+          const r = routeTo(s.x, s.y, tx, ty, hit);
+          // 一般地面目標仍保留 BFS 繞障；NPC 目標已在上方改成相鄰格尋路。
+          const reaches = (route: number[]) => reachesAt(route, tx, ty);
           const bfs = reaches(r.route) ? [] : this.findPath(s.x, s.y, tx, ty, 40, solid);
           const useBfs = bfs.length > 0 && (reaches(bfs) || r.route.length === 0);
           const path = useBfs ? bfs : r.route;
