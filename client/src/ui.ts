@@ -51,11 +51,10 @@ export const sceneInset = () => (sceneWidth - 800) / 2;
 
 /** 保留 600 邏輯像素的垂直視野；擴寬到可用比例，使用相同的 x/y 縮放。 */
 export function fitFieldViewport(availableWidth: number, availableHeight: number) {
-  const width = Math.max(800, Math.min(2048, Math.floor(availableWidth / availableHeight * 300) * 2));
-  const scale = Math.min(availableWidth / width, availableHeight / 600);
-  return { width, displayWidth: width * scale, displayHeight: 600 * scale };
+  // 固定原生 800×600（4:3）逻辑画布，按可视区等比例放大，完整容纳上下边界。
+  const scale = Math.max(0.01, Math.min(availableWidth / 800, availableHeight / 600));
+  return { width: 800, displayWidth: 800 * scale, displayHeight: 600 * scale };
 }
-
 function setViewportProperty(el: HTMLElement, name: string, value: string): boolean {
   if (el.style.getPropertyValue(name) === value) return false;
   if (value) el.style.setProperty(name, value);
