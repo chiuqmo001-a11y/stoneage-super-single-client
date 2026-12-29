@@ -45,6 +45,26 @@ export interface Box { x1: number; y1: number; x2: number; y2: number; color: st
 /** 直接画在 2D 覆盖层上的小画布（自动地图这种逐像素画的东西），在方框与文字之前 */
 export interface Pic { canvas: HTMLCanvasElement; x: number; y: number; }
 
+// 地圖寬度可擴展，但既有 800×600 介面始終以原點為中央區域的左上角。
+export let sceneWidth = 800;
+export const sceneInset = () => (sceneWidth - 800) / 2;
+
+/** 僅手機橫向地圖啟用；回傳座標轉換是否改變，以清除旋轉時未完成的點擊。 */
+export function setFieldViewport(canvas: HTMLCanvasElement, wide: boolean): boolean {
+  if (document.body.classList.contains("wide-field") !== wide) document.body.classList.toggle("wide-field", wide);
+  let width = 800;
+  if (wide) {
+    const r = canvas.getBoundingClientRect();
+    if (r.width > 0 && r.height > 0) {
+      // 偶數邏輯像素讓中央區域與精靈仍對齊原本的像素座標。
+      width = Math.max(800, Math.min(1088, Math.round(r.width / r.height * 300) * 2));
+    }
+  }
+  if (width === sceneWidth) return false;
+  sceneWidth = width;
+  return true;
+}
+
 export class Mouse {
   x = -1; y = -1; down = false; clicked = false; rightClicked = false;
   downAt = 0; // 左键按下的时刻（原版 mouseLeftPushTime 用）
@@ -54,7 +74,7 @@ export class Mouse {
     canvas.addEventListener("wheel", (e) => { this.wheelSteps += Math.sign(e.deltaY); }, { passive: true });
     const pos = (e: PointerEvent) => {
       const r = canvas.getBoundingClientRect(); // 画布的像素数跟着显示大小变（fitView），指针要换算成 800×600 的逻辑座标
-      this.x = (e.clientX - r.left) * (800 / r.width);
+      this.x = (e.clientX - r.left) * (sceneWidth / r.width) - sceneInset();
       this.y = (e.clientY - r.top) * (600 / r.height);
     };
     const focusCanvas = () => {
@@ -210,7 +230,8 @@ export class Ui {
     const tex = this.assets.page(e.set, e.page);
     if (!tex) return;
     const y = 600 - e.h;
-    for (let x = 0; x < 800; x += e.w) this.quads.push({ tex, x, y, u: e.x, v: e.y, w: Math.min(e.w, 800 - x), h: e.h });
+    const inset = sceneInset();
+    for (let x = -inset; x < 800 + inset; x += e.w) this.quads.push({ tex, x, y, u: e.x, v: e.y, w: Math.min(e.w, 800 + inset - x), h: e.h });
   }
 
   beginModalLayer() { this.modalMark = { t: this.texts.length, b: this.boxes.length, p: this.pics.length }; }
@@ -380,7 +401,8 @@ export function fitView(canvas: HTMLCanvasElement) {
 export function fitOverlay(canvas: HTMLCanvasElement, ctx: CanvasRenderingContext2D) {
   const [w, h] = trackDeviceSize(canvas, 3200, 2400);
   if (canvas.width !== w || canvas.height !== h) { canvas.width = w; canvas.height = h; }
-  ctx.setTransform(canvas.width / 800, 0, 0, canvas.height / 600, 0, 0);
+  const kx = canvas.width / sceneWidth;
+  ctx.setTransform(kx, 0, 0, canvas.height / 600, sceneInset() * kx, 0);
 }
 
 /** 把界面的文字与方框画到 2D 覆盖层。原版是字右下错开 1 像素的黑影；放大后错开的黑影在浅色背景上看起来像重影，
@@ -424,7 +446,8 @@ export function drawOverlay(ctx: CanvasRenderingContext2D, ui: Ui) {
 interface CanvasPlace { left: number; top: number; k: number; }
 function canvasPlace(canvas: HTMLCanvasElement): CanvasPlace {
   const r = canvas.getBoundingClientRect(), p = canvas.parentElement!.getBoundingClientRect();
-  return { left: r.left - p.left, top: r.top - p.top, k: r.width / 800 };
+  const k = r.width / sceneWidth;
+  return { left: r.left - p.left + sceneInset() * k, top: r.top - p.top, k };
 }
 
 /**

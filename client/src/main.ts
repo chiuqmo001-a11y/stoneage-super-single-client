@@ -8,7 +8,7 @@ import { Connection, trafficRates } from "./net.ts";
 import { Field, MIND_KEEP, MOVE, dirTo, transColor, type Label } from "./field.ts";
 import { Renderer } from "./renderer.ts";
 import { LineScreen, CharSelectScreen, LoginScreen, type App, type Screen, CG } from "./screens.ts";
-import { FONT, FONT_FAMILY, FONT_SIZE, HIDE_POST25_UI, InputBox, Mouse, NPC_BTN, Ui, coveredBy, drawOverlay, fitOverlay, fitView, measure, npcButtons, splitBytes, statusLineText, type Rect } from "./ui.ts";
+import { FONT, FONT_FAMILY, FONT_SIZE, HIDE_POST25_UI, InputBox, Mouse, NPC_BTN, Ui, coveredBy, drawOverlay, fitOverlay, fitView, sceneWidth, sceneInset, setFieldViewport, measure, npcButtons, splitBytes, statusLineText, type Rect } from "./ui.ts";
 import { FONT_PAL, Menus, chatPhrase, saveSettings, settings } from "./menus.ts";
 import { ACTION_KEYS } from "./actions.ts";
 import { ETC, FieldPanel } from "./fieldpanel.ts";
@@ -60,6 +60,8 @@ function battleBgm(boss: boolean, floor: number, fieldBgm: number): number {
 const mouse = new Mouse();
 mouse.attach(canvas);
 const ui = new Ui(assets, mouse);
+// 僅短邊為手機尺寸的觸控橫向畫面，桌面與直向維持原樣。
+const phoneLandscape = matchMedia("(orientation: landscape) and (pointer: coarse) and (max-height: 600px)");
 
 // ---------------------------------------------------------------------------
 // 游戏内时间与昼夜调色板（handletime.cpp）：一个 SA 日 = 5400 秒，分 1024「时」；
@@ -168,7 +170,7 @@ function drawModal() {
   if (npcInput && !(modal?.kind === "npc" && (modal.win.kind === "wideinput" || modal.win.kind === "input"))) { npcInput.remove(); npcInput = null; }
   if (psWindow.open && modal?.kind !== "ps") psWindow.close(); // 换成别的窗口：拿掉随身银行的金额输入框
   if (!modal) return;
-  ui.hitBox(0, 0, 800, 600, "modal-block", false); // 挡住下面画面的点击
+  ui.hitBox(-sceneInset(), 0, 800 + sceneInset(), 600, "modal-block", false); // 挡住下面画面的点击
   ui.beginModalLayer(); // 弹出层盖在下面的窗口上：被盖住的那部分字、框不再穿透（ui.ts modalMark）
   if (modal.kind === "msg") {
     const width = Math.max(...modal.lines.map((l) => measure(l)), measure("ＯＫ"));
@@ -1071,7 +1073,9 @@ class FieldScreen implements Screen {
     this.encountFrame(f, now);
 
     // 鼠标操作（原版 map.cpp moveProc / drawGrid / turnAround）
-    const onField = mouse.x >= 0 && !modal && !ui.overUi() && f.self !== null && !battle;
+    const inset = sceneInset();
+    const pointerOnMap = inset === 0 ? mouse.x >= 0 : mouse.x >= -inset && mouse.x < 800 + inset && mouse.y >= 0 && mouse.y < 600;
+    const onField = pointerOnMap && !modal && !ui.overUi() && f.self !== null && !battle;
     const grid = onField ? f.screenToGrid(mouse.x, mouse.y, 400, 324) : null;
     // 按住左键 1 秒（MOVE_MODE_CHANGE_TIME）进入跟随模式：每 250ms 朝光标所在格重新走，再点一下退出
     if (mouse.down && onField && now - mouse.downAt >= 1000) this.moveMode = true;
@@ -1096,7 +1100,7 @@ class FieldScreen implements Screen {
     }
     // 地上的东西与人物：滑鼠停着时显示名字/家族/转生/等级，人物按官方转生次数着色；别的玩家不显示耐久力与气（原版 mouse.cpp）。
     // 滑鼠停在窗口（含窗口的空白处）或对话框上时，不显示窗口后面的人
-    const hov = !modal && !ui.overUi() ? f.actorAt(mouse.x, mouse.y) : null;
+    const hov = !modal && !ui.overUi() && (inset === 0 || pointerOnMap) ? f.actorAt(mouse.x, mouse.y) : null;
     if (hov && (hov.kind === "item" || hov.kind === "gold")) ui.bottomLine = hov.name;
     else if (hov && hov.kind === "pet") ui.bottomLine = `${hov.name}  Lv：${hov.level}`;
     else if (hov && hov.kind === "npc" && hov.name) {
@@ -1151,7 +1155,7 @@ class FieldScreen implements Screen {
     f.update(now);
     updatePalette(now, f.palette);
     const labels: Label[] = [];
-    ui.quads.push(...f.build(now, 800, 600, labels));
+    ui.quads.push(...f.build(now, sceneWidth, 600, labels, 400));
     // 格子光标（CG_GRID_CURSOR，DISP_PRIO_GRID：画在地图和角色之上）；跟随模式下不显示
     if (grid && !this.moveMode) { const [gx, gy] = f.gridToScreen(grid[0], grid[1], now, 400, 324); ui.image(CG.GRID_CURSOR, gx, gy); }
     ui.bottomBar(); // 最下面的木纹底条：盖在地图上、垫在所有窗口下
@@ -1165,11 +1169,11 @@ class FieldScreen implements Screen {
     };
     for (const l of labels) {
       if (modal || covered(l)) continue; // 对话框和窗口画在名字下面（名字在 2D 覆盖层），打开时先不画名字
-      if (l.bubble && (l.x < -40 || l.x > 840 || l.y < -20 || l.y > 660)) continue; // 人走出画面就不画气泡（以前会贴在画面边上）
+      if (l.bubble && (l.x < -40 - inset || l.x > 840 + inset || l.y < -20 || l.y > 660)) continue; // 人走出画面就不画气泡（以前会贴在画面边上）
       if (l.bubble) {
         // 头顶气泡：每行最多约 16 个字，最多 4 行（折好的行记下来，不每帧重折）
         const { lines, w } = bubble(l.text), h = lines.length * 16 + 4;
-        const x = Math.max(4 + w / 2, Math.min(796 - w / 2, l.x)), top = Math.max(4, l.y - 2 - h);
+        const x = Math.max(4 - inset + w / 2, Math.min(796 + inset - w / 2, l.x)), top = Math.max(4, l.y - 2 - h);
         ui.box(x - w / 2, top, x + w / 2, top + h, "rgba(0,0,0,0.6)", true);
         lines.forEach((t, i) => ui.texts.push({ x, y: top + 2 + i * 16, text: t, color: l.color, align: "center" }));
       } else ui.texts.push({ x: l.x, y: l.y - 14, text: l.text, color: l.color, align: "center" });
@@ -1285,6 +1289,13 @@ function frame(now: number) {
 }
 function runFrame(now: number) {
   const workAt = performance.now();
+  const wide = screen instanceof FieldScreen && phoneLandscape.matches;
+  if (setFieldViewport(canvas, wide)) {
+    // 旋轉或切換地圖時丟棄舊座標，避免無意中走動或按到選單。
+    mouse.x = mouse.y = -1;
+    mouse.down = mouse.clicked = mouse.rightClicked = false;
+  }
+  if (field) field.wideView = sceneWidth > 800;
   ui.begin();
   // NPC 窗口和 ESC 菜单同时开着时，ESC 菜单在最上面：Esc 先关它，不让 NPC 窗口抢到这一下
   if (modal && activeMenus?.systemOpen && keyPressed.has("Escape")) { activeMenus.closeSystem(); uiSe(203); keyPressed.delete("Escape"); }
@@ -1307,7 +1318,7 @@ function runFrame(now: number) {
   const warpAge = now - warpFadeAt;
   if (warpAge >= 0 && warpAge < 380) {
     const alpha = warpAge < 90 ? 0.96 : 0.96 * (1 - (warpAge - 90) / 290);
-    ui.box(0, 0, 800, 600, `rgba(0,0,0,${Math.max(0, alpha).toFixed(3)})`, true);
+    ui.box(-sceneInset(), 0, 800 + sceneInset(), 600, `rgba(0,0,0,${Math.max(0, alpha).toFixed(3)})`, true);
   }
   // 开关窗口的声音（202 / 203），这一帧没有别的界面音效时，点到按钮放 217
   const open = (modal ? 1 : 0) + (screen instanceof FieldScreen ? screen.openCount() : 0);
@@ -1324,9 +1335,9 @@ function runFrame(now: number) {
   audio.update(now);
   ui.end();
   fitView(canvas);
-  renderer.draw(ui.quads, [0, 0, 0]);
+  renderer.draw(ui.quads, [0, 0, 0], sceneWidth);
   fitOverlay(overlay, ctx2d);
-  ctx2d.clearRect(0, 0, 800, 600);
+  ctx2d.clearRect(-sceneInset(), 0, sceneWidth, 600);
   drawOverlay(ctx2d, ui);
   InputBox.layoutAll();
   keyPressed.clear();

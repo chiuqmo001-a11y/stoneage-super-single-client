@@ -50,7 +50,8 @@ export class Renderer {
   private verts = new Float32Array(4096 * FLOATS_PER_QUAD); // 不够时加倍
   private vboSize = 0;
   private palette: Texture | null = null;
-  private fbo: WebGLFramebuffer;      // 800×600 的离屏场景
+  private fbo: WebGLFramebuffer;      // 800×600（手機橫向地圖擴寬）的离屏场景
+  private sceneWidth = SCENE_W;
   private scene: WebGLTexture;
   private blit: { p: WebGLProgram; vao: WebGLVertexArrayObject; uTex: WebGLUniformLocation | null; uSize: WebGLUniformLocation | null };
   paletteA = 0;
@@ -157,8 +158,15 @@ export class Renderer {
    * 按顺序绘制；相邻且纹理相同的图合并成一次绘制。整帧的顶点一次写进缓冲（只上传一次），
    * 每批只换纹理、画缓冲里的那一段。
    */
-  draw(quads: Quad[], clear: [number, number, number]) {
-    const gl = this.gl, W = SCENE_W, H = SCENE_H;
+  draw(quads: Quad[], clear: [number, number, number], width = SCENE_W) {
+    const gl = this.gl, W = width, H = SCENE_H;
+    if (W !== this.sceneWidth) {
+      gl.activeTexture(gl.TEXTURE0);
+      gl.bindTexture(gl.TEXTURE_2D, this.scene);
+      gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, W, H, 0, gl.RGBA, gl.UNSIGNED_BYTE, null);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+      this.sceneWidth = W;
+    }
     gl.bindFramebuffer(gl.FRAMEBUFFER, this.fbo);
     gl.viewport(0, 0, W, H);
     gl.clearColor(clear[0], clear[1], clear[2], 1);
@@ -178,11 +186,11 @@ export class Renderer {
     gl.bindVertexArray(this.blit.vao);
     gl.activeTexture(gl.TEXTURE0);
     gl.bindTexture(gl.TEXTURE_2D, this.scene);
-    const shrink = gl.canvas.width < SCENE_W || gl.canvas.height < SCENE_H;
+    const shrink = gl.canvas.width < this.sceneWidth || gl.canvas.height < SCENE_H;
     if (shrink) gl.generateMipmap(gl.TEXTURE_2D); // 只有缩小时才做；没有 mipmap 时不能用 mipmap 过滤（纹理不完整会采样成黑色）
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, shrink ? gl.LINEAR_MIPMAP_LINEAR : gl.LINEAR);
     gl.uniform1i(this.blit.uTex, 0);
-    gl.uniform2f(this.blit.uSize, SCENE_W, SCENE_H);
+    gl.uniform2f(this.blit.uSize, this.sceneWidth, SCENE_H);
     gl.drawArrays(gl.TRIANGLES, 0, 6);
     gl.bindVertexArray(null);
     gl.enable(gl.BLEND);
@@ -198,8 +206,9 @@ export class Renderer {
     }
     const v = this.verts;
     let o = 0;
+    const inset = (W - SCENE_W) / 2;
     for (const q of quads) {
-      const x0 = q.x, y0 = q.y, x1 = q.x + q.w, y1 = q.y + q.h, u0 = q.u, v0 = q.v, u1 = q.u + q.w, v1 = q.v + q.h;
+      const x0 = q.x + inset, y0 = q.y, x1 = x0 + q.w, y1 = q.y + q.h, u0 = q.u, v0 = q.v, u1 = q.u + q.w, v1 = q.v + q.h;
       v[o] = x0; v[o + 1] = y0; v[o + 2] = u0; v[o + 3] = v0;
       v[o + 4] = x1; v[o + 5] = y0; v[o + 6] = u1; v[o + 7] = v0;
       v[o + 8] = x0; v[o + 9] = y1; v[o + 10] = u0; v[o + 11] = v1;

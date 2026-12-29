@@ -228,6 +228,7 @@ export class Field {
   self: Actor | null = null;
   actors = new Map<number, Actor>();
   wantDir = -1;
+  wideView = false; // 只在手機橫向地圖多預載一圈，伺服器同步協議不變。
   target: [number, number, avoidWarps?: boolean] | null = null;
   /**
    * 这次走路把 NPC 当成挡路的东西（原版 NPC 站着的格子走不上去；2026-11-28 用户：人物常常走到 NPC 身上，然后就不好对话）。
@@ -526,10 +527,11 @@ export class Field {
       }
       run = null;
     };
-    const yMax = Math.min(this.height - 1, s.y + VIEW);
-    for (let y = Math.max(0, s.y - VIEW); y <= yMax; y++) {
+    const radius = VIEW + (this.wideView ? 1 : 0);
+    const yMax = Math.min(this.height - 1, s.y + radius);
+    for (let y = Math.max(0, s.y - radius); y <= yMax; y++) {
       let x1 = Infinity, x2 = -Infinity;
-      for (let x = Math.max(0, s.x - VIEW); x <= Math.min(this.width - 1, s.x + VIEW); x++)
+      for (let x = Math.max(0, s.x - radius); x <= Math.min(this.width - 1, s.x + radius); x++)
         if (!this.walk[y * this.width + x]) { x1 = Math.min(x1, x); x2 = x + 1; }
       if (x1 === Infinity) { flush(y); continue; }
       if (run && (run[0] !== x1 || run[1] !== x2)) flush(y);
@@ -728,13 +730,13 @@ export class Field {
     return out;
   }
 
-  build(now: number, W: number, H: number, labels: Label[]): Quad[] {
+  build(now: number, W: number, H: number, labels: Label[], cx = W / 2): Quad[] {
     this.actorRects = [];
     const out: Quad[] = [];
     const s = this.self;
     if (!s || this.floor < 0) return out;
     const [px, py] = s.pos(now);
-    const cx = W / 2, cy = H / 2 + 24;
+    const cy = H / 2 + 24, left = cx - W / 2;
     const sx = (x: number, y: number) => cx + (x - px + (y - py)) * 32;
     const sy = (x: number, y: number) => cy + (y - py - (x - px)) * 24;
     const R = VIEW + 2;
@@ -772,7 +774,7 @@ export class Field {
       if (this.hideOthers && a !== s && a.kind === "player") continue;
       const [ax, ay] = a.pos(now);
       const ex = sx(ax, ay), ey = sy(ax, ay);
-      if (ex < -100 || ey < -100 || ex > W + 100 || ey > H + 200) continue;
+      if (ex < left - 100 || ey < -100 || ex > left + W + 100 || ey > H + 200) continue;
       const walking = a.moving(now) || (a === s && (this.wantDir >= 0 || this.target !== null));
       const f = a.frameOf(this.assets, now, walking);
       if (a.se) { sfx(a.se, ex); a.se = 0; }
