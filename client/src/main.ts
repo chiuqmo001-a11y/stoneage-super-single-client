@@ -11,7 +11,7 @@ import { LineScreen, CharSelectScreen, LoginScreen, type App, type Screen, CG } 
 import { FONT, FONT_FAMILY, FONT_SIZE, HIDE_POST25_UI, InputBox, Mouse, NPC_BTN, Ui, coveredBy, drawOverlay, fitOverlay, fitView, sceneWidth, sceneInset, setFieldViewport, measure, npcButtons, splitBytes, statusLineText, type Rect } from "./ui.ts";
 import { FONT_PAL, Menus, chatPhrase, saveSettings, settings } from "./menus.ts";
 import { ACTION_KEYS } from "./actions.ts";
-import { ETC, FieldPanel, DESKTOP_FIELD_PANEL, mobileFieldPanelLayout } from "./fieldpanel.ts";
+import { ETC, FieldPanel, DESKTOP_FIELD_PANEL } from "./fieldpanel.ts";
 import { TileColors } from "./worldmap.ts";
 import { BattleScreen } from "./battle.ts";
 import { Shop } from "./shop.ts";
@@ -1284,19 +1284,8 @@ class FieldScreen implements Screen {
     // 任何窗口开着（含 ESC 系统菜单的子窗口、快捷传送窗、上方按钮的选单 / 游戏设定、聊天记录、对话框）都不画，免得压在窗口上
     const s = f.self;
     const anyWindow = this.menus.windowOpen() || this.panel.etcOpen || this.chatWnd || modal !== null;
-    let panelLayout = DESKTOP_FIELD_PANEL;
-    const panelView = canvas.getBoundingClientRect();
-    // 手機橫向必須依實際畫布視口判斷，不能只看 cameraZoom（一般遊戲狀態通常為 1）。
-    // 限定較窄的橫向視口，避免桌面版排版被改動。
-    const mobileLandscape = panelView.width / Math.max(1, panelView.height) >= 1.5;
-    if (f.cameraZoom !== 1 || mobileLandscape) {
-      const view = panelView, assa = document.getElementById("assa-panel")?.getBoundingClientRect();
-      const hasAssa = !!assa && assa.width > 0 && view.width > 0;
-      const assaLeft = hasAssa ? (assa!.left - view.left) * sceneWidth / view.width - inset : Infinity;
-      const assaRight = hasAssa ? (assa!.right - view.left) * sceneWidth / view.width - inset : sceneWidth;
-      const assaBottom = hasAssa ? (assa!.bottom - view.top) * sceneWidth / view.width : 54;
-      panelLayout = mobileFieldPanelLayout(sceneWidth, assaLeft, assaRight, assaBottom);
-    }
+    // 手機直向、橫向與桌面一律使用原版 800×600 上方工具列座標；不再依 ASSA 面板改動遊戲按鈕位置。
+    const panelLayout = DESKTOP_FIELD_PANEL;
     if (s && !anyWindow) {
       const label = `${f.floorName}  ${s.x},${s.y}`;
       ui.text(panelLayout.rightX - 8 - measure(label), panelLayout.rightY + 63 * panelLayout.scale + 5, label, FONT.WHITE);
@@ -1378,7 +1367,8 @@ function frame(now: number) {
 }
 function runFrame(now: number) {
   const workAt = performance.now();
-  const wide = screen instanceof FieldScreen && phoneLandscape.matches;
+  // 手機橫向也維持原生 4:3 畫布；不把場景拉寬成 16:9，也不改動上方工具列座標。
+  const wide = false;
   if (setFieldViewport(canvas, wide)) {
     // 旋轉或切換地圖時丟棄舊座標，避免無意中走動或按到選單。
     mouse.x = mouse.y = -1;
