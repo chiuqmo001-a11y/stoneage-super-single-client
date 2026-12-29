@@ -1365,8 +1365,14 @@ let hudText = "";
 let lastRafAt = 0; // 浏览器上一次按画面刷新叫到 frame 的时刻（performance.now）：后台保活看它判断画面刷新是不是停了
 function frame(now: number) {
   lastRafAt = performance.now();
-  runFrame(now);
-  requestAnimationFrame(frame);
+  try {
+    runFrame(now);
+  } catch (e) {
+    // runFrame 的畫面繪製階段也可能拋錯；不能讓一次例外中斷整條 requestAnimationFrame 鏈。
+    console.error("遊戲畫面更新例外（已保留下一幀）", e);
+  } finally {
+    requestAnimationFrame(frame);
+  }
 }
 function runFrame(now: number) {
   const workAt = performance.now();
