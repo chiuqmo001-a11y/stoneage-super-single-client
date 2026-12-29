@@ -141,6 +141,7 @@ export class Shop {
   private step: Step = "menu";
   private page = 0;
   private sel = -1;
+  private inspect = -1; // 觸控裝置先點選查看說明，再點第二次才進入購買流程
   private count = 1;
   private keep: { seq: number; page: number; at: number } | null = null; // 回传后服务端重开同一张清单时，回到刚才翻到的那一页
   private readonly host: ShopHost;
@@ -155,6 +156,7 @@ export class Shop {
     this.win = m;
     this.step = m.mode === "menu" ? "menu" : m.mode === "ask" ? "ask" : m.mode === "note" ? "note" : "list";
     if (!same) {
+      this.inspect = -1;
       const k = this.keep;
       this.page = k && k.seq === m.seq && m.mode === "buy" && Date.now() - k.at < 120_000 ? k.page : 0;
       if (this.page > 0) this.keep = null;
@@ -254,7 +256,7 @@ export class Shop {
     else if (usesV) ui.text(x + 244, y + 64, `点券 ${pad(this.host.vouchers?.() ?? 0, 8)}券`, FONT.WHITE);
     else if (buy) ui.text(x + 244, y + 64, `声望 ${pad(m.fame, 8)}Ｆ`, FONT.WHITE); // _NEW_MANOR_LAW（只有买的清单有）
     ui.text(x + 244, y + 84, `金钱 ${pad(gold, 8)}Ｓ`, FONT.WHITE);
-    const focus = fk >= 0 ? m.items[fk] : null;
+    const focus = fk >= 0 ? m.items[fk] : this.inspect >= 0 ? m.items[this.inspect] : null;
     if (focus) {
       ui.image(focus.image, x + 64, y + 350);
       split(focus.info.trimEnd(), 28, 3).forEach((l, i) => ui.text(x + 120, y + 308 + i * 20, l, FONT.WHITE));
@@ -276,6 +278,9 @@ export class Shop {
 
   private pick(k: number, it: ShopItem) {
     if (!this.win || this.step !== "list") return;
+    // iPhone 沒有真正的 hover：第一次點選只鎖定道具並顯示說明；再次點同一列才開始購買／交易。
+    if (this.inspect !== k) { this.inspect = k; return; }
+    this.inspect = -1;
     const gold = this.host.gold();
     this.sel = k; this.count = 1;
     const m = this.win;
