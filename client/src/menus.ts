@@ -78,6 +78,9 @@ export function saveSettings() {
 
 const clamp = (v: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, v));
 
+// 手機橫向資訊視窗放大；只作用在各個選單視窗，不縮放地圖與固定 HUD。
+const PHONE_LANDSCAPE_WINDOWS = matchMedia("(orientation: landscape) and (pointer: coarse) and (max-height: 600px)");
+
 // ---------------------------------------------------------------------------
 // 记录文字（chat.cpp：MAX_CHAT_REGISTY_STR 8 句、每句 26 字节，原版存 data\chatreg.dat）：F1~F8 说出 / 插入预存的话。
 // 存 localStorage；原版 F8 预设 "Hi"（面向 NPC 按 F8 就能开对话窗）
@@ -272,21 +275,42 @@ export class Menus {
     this.trade.start(name);
   }
 
+  /** 縮放單一視窗群組：圖、文字、按鈕熱區一起變大，並把窗口邊界限制在 800×600 邏輯畫面內。 */
+  private drawScaledWindow(draw: () => void) {
+    const start = this.ui.markGroup(), rectStart = this.rects.length;
+    draw();
+    if (!PHONE_LANDSCAPE_WINDOWS.matches) return;
+    const added = this.rects.slice(rectStart);
+    if (!added.length) return;
+    const bounds = added.reduce((a, r) => [
+      Math.min(a[0], r[0]), Math.min(a[1], r[1]), Math.max(a[2], r[2]), Math.max(a[3], r[3]),
+    ] as [number, number, number, number], [Infinity, Infinity, -Infinity, -Infinity] as [number, number, number, number]);
+    const scale = 1.25, cx = (bounds[0] + bounds[2]) / 2, cy = (bounds[1] + bounds[3]) / 2;
+    let dx = cx * (1 - scale), dy = cy * (1 - scale);
+    dx += Math.max(0, 4 - (bounds[0] * scale + dx)) - Math.max(0, bounds[2] * scale + dx - 796);
+    dy += Math.max(0, 4 - (bounds[1] * scale + dy)) - Math.max(0, bounds[3] * scale + dy - 596);
+    this.ui.transformGroup(start, scale, dx, dy);
+    for (let i = rectStart; i < this.rects.length; i++) {
+      const r = this.rects[i];
+      this.rects[i] = [r[0] * scale + dx, r[1] * scale + dy, r[2] * scale + dx, r[3] * scale + dy];
+    }
+  }
+
   frame() {
     this.rects = [];
     if (!this.systemOpen && this.phraseBoxes.length) this.go("main"); // 系统窗口被别的窗口关掉时，记录文字的输入框也拿掉
-    if (this.trade.open) { this.trade.frame(this.rects); return; } // 交易中只有交易窗口（MenuToggleFlag = JOY_CTRL_T）
-    // 状态、宠物、道具、相簿在画面上方的按钮，地图在 ASSA 外挂的地图页（Ctrl+M），系统用 ESC；画面最下面是原版的状态行（main.ts）
-    if (this.result) this.resultWindow();
-    if (this.duel) this.duelWindow();
-    if (this.statusOpen) this.statusWindow();
-    this.petWnd.frame(this.rects);
-    album.frame(this.ui, this.rects);
-    this.items.frame(this.rects);
-    if (this.systemOpen && !this.systemAbove) this.systemWindow();
-    this.actions.frame(this.rects);
-    this.family.frame(this.rects, this.host.esc());
-    this.quests.frame(this.rects, this.host.esc());
+    if (this.trade.open) { this.drawScaledWindow(() => this.trade.frame(this.rects)); return; } // 交易中只有交易窗口
+    // 狀態、寵物、背包、相簿、系統及其他資訊窗在手機橫向統一放大；地圖和固定 HUD 不受影響。
+    if (this.result) this.drawScaledWindow(() => this.resultWindow());
+    if (this.duel) this.drawScaledWindow(() => this.duelWindow());
+    if (this.statusOpen) this.drawScaledWindow(() => this.statusWindow());
+    this.drawScaledWindow(() => this.petWnd.frame(this.rects));
+    this.drawScaledWindow(() => album.frame(this.ui, this.rects));
+    this.drawScaledWindow(() => this.items.frame(this.rects));
+    if (this.systemOpen && !this.systemAbove) this.drawScaledWindow(() => this.systemWindow());
+    this.drawScaledWindow(() => this.actions.frame(this.rects));
+    this.drawScaledWindow(() => this.family.frame(this.rects, this.host.esc()));
+    this.drawScaledWindow(() => this.quests.frame(this.rects, this.host.esc()));
   }
 
 
@@ -510,7 +534,7 @@ export class Menus {
   frameSystemAbove(inBattle: boolean) {
     if (!this.systemOpen || !this.systemAbove) return;
     this.ui.beginModalLayer();
-    this.systemWindow(inBattle);
+    this.drawScaledWindow(() => this.systemWindow(inBattle));
     this.ui.endModalLayer();
   }
   /** 关掉 ESC 系统菜单（回到主页）：NPC 窗口开着时按 Esc 先关它 */
