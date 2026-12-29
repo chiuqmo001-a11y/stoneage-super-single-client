@@ -1285,8 +1285,12 @@ class FieldScreen implements Screen {
     const s = f.self;
     const anyWindow = this.menus.windowOpen() || this.panel.etcOpen || this.chatWnd || modal !== null;
     let panelLayout = DESKTOP_FIELD_PANEL;
-    if (f.cameraZoom !== 1) {
-      const view = canvas.getBoundingClientRect(), assa = document.getElementById("assa-panel")?.getBoundingClientRect();
+    const panelView = canvas.getBoundingClientRect();
+    // 手機橫向必須依實際畫布視口判斷，不能只看 cameraZoom（一般遊戲狀態通常為 1）。
+    // 限定較窄的橫向視口，避免桌面版排版被改動。
+    const mobileLandscape = panelView.width > panelView.height && panelView.width <= 1100 && panelView.height <= 650;
+    if (f.cameraZoom !== 1 || mobileLandscape) {
+      const view = panelView, assa = document.getElementById("assa-panel")?.getBoundingClientRect();
       const hasAssa = !!assa && assa.width > 0 && view.width > 0;
       const assaLeft = hasAssa ? (assa!.left - view.left) * sceneWidth / view.width - inset : Infinity;
       const assaRight = hasAssa ? (assa!.right - view.left) * sceneWidth / view.width - inset : sceneWidth;
