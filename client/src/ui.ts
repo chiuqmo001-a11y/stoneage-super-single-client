@@ -341,10 +341,13 @@ export class Ui {
   }
 
   /** 強化指定視窗群組的文字字重與描邊，避免小字被粗黑邊吃掉。 */
-  clarifyTextGroup(start: ReturnType<Ui["markGroup"]>, weight = 600, strokeWidth = 1.75) {
+  clarifyTextGroup(start: ReturnType<Ui["markGroup"]>, weight = 500, strokeWidth = 1.25, sizeScale = 1.2) {
     for (let i = start.t; i < this.texts.length; i++) {
-      this.texts[i].weight = weight;
-      this.texts[i].strokeWidth = strokeWidth;
+      const text = this.texts[i];
+      text.weight = weight;
+      text.strokeWidth = strokeWidth;
+      // 放大的是實際字級，不只放大視窗座標；避免 14px 小字在手機上仍難閱讀。
+      text.size = (text.size ?? FONT_SIZE) * sizeScale;
     }
   }
 
