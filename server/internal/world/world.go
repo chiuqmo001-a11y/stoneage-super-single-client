@@ -723,6 +723,15 @@ func (w *World) Talk(charID, npcID int) {
 			return
 		}
 		dist := max(abs(n.x-p.x), abs(n.y-p.y))
+		// NPC 对话在世界协程中同步执行；超过 2 秒时由独立计时器记录卡住的 NPC，
+		// 避免整条线路停顿时完全没有诊断线索。计时器只记录，不访问或修改世界状态。
+		talkStarted := time.Now()
+		talkWatch := time.AfterFunc(2*time.Second, func() {
+			w.log.Error("NPC 对话处理超过 2 秒，可能阻塞世界协程",
+				"charID", charID, "npcID", npcID, "npc", n.name,
+				"function", n.npc.Function, "floor", n.floor, "x", n.x, "y", n.y)
+		})
+		defer talkWatch.Stop()
 		switch n.npc.Function {
 		case "TownPeople":
 			if dist > 3 {
