@@ -184,7 +184,13 @@ function drawModal() {
       const then = modal.then; modal = null; then?.();
     }
   } else if (modal.kind === "npc") {
+    // 手機橫向：只放大 NPC 對話視窗與其點擊範圍，場景和其他 UI 保持原尺寸。
+    const npcGroup = ui.markGroup();
     drawNpcWindow(modal.win, modal.lines);
+    if (phoneLandscape.matches && ["message", "select", "widemessage"].includes(modal.win.kind)) {
+      const scale = 1.25;
+      ui.transformGroup(npcGroup, scale, 400 * (1 - scale), 300 * (1 - scale));
+    }
   } else if (modal.kind === "shop") {
     shop.draw(ui, keyPressed.has("Escape"));
     if (!shop.open) modal = null;
