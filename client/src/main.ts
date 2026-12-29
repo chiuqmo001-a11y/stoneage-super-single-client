@@ -1287,8 +1287,11 @@ class FieldScreen implements Screen {
     let panelLayout = DESKTOP_FIELD_PANEL;
     if (f.cameraZoom !== 1) {
       const view = canvas.getBoundingClientRect(), assa = document.getElementById("assa-panel")?.getBoundingClientRect();
-      const assaLeft = assa && assa.width > 0 && view.width > 0 ? (assa.left - view.left) * sceneWidth / view.width - inset : Infinity;
-      panelLayout = mobileFieldPanelLayout(sceneWidth, assaLeft);
+      const hasAssa = !!assa && assa.width > 0 && view.width > 0;
+      const assaLeft = hasAssa ? (assa!.left - view.left) * sceneWidth / view.width - inset : Infinity;
+      const assaRight = hasAssa ? (assa!.right - view.left) * sceneWidth / view.width - inset : sceneWidth;
+      const assaBottom = hasAssa ? (assa!.bottom - view.top) * sceneWidth / view.width : 54;
+      panelLayout = mobileFieldPanelLayout(sceneWidth, assaLeft, assaRight, assaBottom);
     }
     if (s && !anyWindow) {
       const label = `${f.floorName}  ${s.x},${s.y}`;
