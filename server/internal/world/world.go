@@ -742,7 +742,18 @@ func (w *World) Turn(charID, dir int) {
 //
 // 原版要求玩家先面朝 NPC；这里由服务端替玩家转身并广播，省去客户端额外的转向请求。
 func (w *World) Talk(charID, npcID int) {
+	// 在进入世界协程之前就开始计时：若世界协程已被其他任务卡住，
+	// 原本放在回调内部的 NPC watchdog 根本没有机会启动。
+	var callbackStarted atomic.Bool
+	waitWatch := time.AfterFunc(2*time.Second, func() {
+		if !callbackStarted.Load() {
+			w.log.Error("NPC请求等待世界协程超过 2 秒，世界命令队列可能已阻塞",
+				"charID", charID, "npcID", npcID)
+		}
+	})
+	defer waitWatch.Stop()
 	w.Do(func() {
+		callbackStarted.Store(true)
 		p := w.players[charID]
 		if p == nil {
 			return
