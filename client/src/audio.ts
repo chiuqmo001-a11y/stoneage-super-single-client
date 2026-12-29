@@ -43,14 +43,13 @@ export class Sound {
   private contextError = "";
   private lastSeNo = -1;
   private bgmLoadStatus = "尚未要求";
-  private outputTestStatus = "未測試";
 
   /** ?debug 用：直接在 iPhone 畫面顯示音訊引擎與最近的素材載入結果。 */
   get debugStatus(): string {
     const s = this.settings();
     const recent = [...this.loadStatus.entries()].slice(-3)
       .map(([name, state]) => `${name} ${state}`).join(" | ");
-    return `ctx=${this.ctx?.state ?? "未建立"} ${this.ctx ? `${this.ctx.sampleRate}Hz` : ""} BGM=${this.bgmNo}/待播${this.wantBgm} [${this.bgmLoadStatus}] SE=${this.lastSeNo} queue=${this.pendingSe.length} 音量=${s.mute ? "靜音" : `BGM${s.bgmVolume}/SE${s.seVolume}`} 輸出測試=${this.outputTestStatus} ${this.contextError} ${recent}`;
+    return `ctx=${this.ctx?.state ?? "未建立"} ${this.ctx ? `${this.ctx.sampleRate}Hz` : ""} BGM=${this.bgmNo}/待播${this.wantBgm} [${this.bgmLoadStatus}] SE=${this.lastSeNo} queue=${this.pendingSe.length} 音量=${s.mute ? "靜音" : `BGM${s.bgmVolume}/SE${s.seVolume}`} ${this.contextError} ${recent}`;
   }
   private ambient = new Map<number, { voice: Voice; se: number; pan: number; vol: number }>();
 
@@ -96,50 +95,6 @@ export class Sound {
     // 解鎖前發生的按鈕／戰鬥音效先排隊，解鎖後補播，避免第一下觸控被丟掉。
     const queued = this.pendingSe.splice(0);
     for (const item of queued) this.se(item.no, item.x);
-  }
-
-  /** ?debug 面板點擊時播放短測試音，直接檢查 AudioContext.destination 輸出。 */
-  async testOutput(): Promise<void> {
-    // iOS Safari: resume() 必須在原始 click 手勢中同步呼叫；
-    // 不 await resume，否則後續 start() 可能已離開使用者手勢授權範圍。
-    let ctx = this.ctx;
-    if (!ctx) {
-      try {
-        ctx = new AudioContext();
-        this.ctx = ctx;
-        this.master = ctx.createGain();
-        this.master.connect(ctx.destination);
-        this.apply();
-      } catch (e) {
-        this.outputTestStatus = `AudioContext 建立失敗：${String(e)}`;
-        return;
-      }
-    }
-    try {
-      const resumePromise = ctx.state === "running" ? Promise.resolve() : ctx.resume();
-      const osc = ctx.createOscillator(), gain = ctx.createGain();
-      osc.type = "sine";
-      osc.frequency.value = 660;
-      gain.gain.setValueAtTime(0.0001, ctx.currentTime);
-      gain.gain.exponentialRampToValueAtTime(0.18, ctx.currentTime + 0.025);
-      gain.gain.setValueAtTime(0.18, ctx.currentTime + 0.28);
-      gain.gain.exponentialRampToValueAtTime(0.0001, ctx.currentTime + 0.42);
-      osc.connect(gain).connect(ctx.destination);
-      // 即使目前 suspended，也先在 click 呼叫堆疊中排程 start；resume 成功後播放。
-      osc.start();
-      osc.stop(ctx.currentTime + 0.65);
-      const masterGain = this.master?.gain.value ?? 1;
-      this.outputTestStatus = `已排程 660Hz；ctx=${ctx.state}（Master=${masterGain.toFixed(2)}，mute=${this.settings().mute ? "是" : "否"}）`;
-      osc.onended = () => { osc.disconnect(); gain.disconnect(); };
-      try {
-        await resumePromise;
-        this.outputTestStatus = `測試音已啟動；ctx=${ctx.state}（660Hz）`;
-      } catch (e) {
-        this.outputTestStatus = `resume 失敗：${String(e)}`;
-      }
-    } catch (e) {
-      this.outputTestStatus = `測試失敗：${String(e)}`;
-    }
   }
 
   /** 现在的背景音乐编号（−1 没有）；系统菜单的节奏改的是这一首 */
