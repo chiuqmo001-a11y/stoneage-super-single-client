@@ -742,19 +742,34 @@ func (w *World) Turn(charID, dir int) {
 //
 // 原版要求玩家先面朝 NPC；这里由服务端替玩家转身并广播，省去客户端额外的转向请求。
 func (w *World) Talk(charID, npcID int) {
-	// 在进入世界协程之前就开始计时：若世界协程已被其他任务卡住，
-	// 原本放在回调内部的 NPC watchdog 根本没有机会启动。
+	// 记录请求进入服务端的时点，并在进入世界协程之前开始计时。
+	w.log.Info("收到 NPC 对话请求", "charID", charID, "npcID", npcID)
 	var callbackStarted atomic.Bool
 	waitWatch := time.AfterFunc(2*time.Second, func() {
 		if !callbackStarted.Load() {
+			buf := make([]byte, 1<<20)
+			n := runtime.Stack(buf, true)
 			w.log.Error("NPC请求等待世界协程超过 2 秒，世界命令队列可能已阻塞",
-				"charID", charID, "npcID", npcID)
+				"charID", charID, "npcID", npcID, "goroutines", string(buf[:n]))
 		}
 	})
 	defer waitWatch.Stop()
 	w.Do(func() {
 		callbackStarted.Store(true)
 		p := w.players[charID]
+		var npcName, npcFunction string
+		if p != nil {
+			if target := w.floors[p.floor][npcID]; target != nil {
+				npcName = target.name
+				if target.npc != nil {
+					npcFunction = target.npc.Function
+				}
+			}
+		}
+		w.log.Info("NPC 对话进入世界协程", "charID", charID, "npcID", npcID,
+			"npc", npcName, "function", npcFunction)
+		defer w.log.Info("NPC 对话处理结束", "charID", charID, "npcID", npcID,
+			"npc", npcName, "function", npcFunction)
 		if p == nil {
 			return
 		}
@@ -776,9 +791,12 @@ func (w *World) Talk(charID, npcID int) {
 		// NPC 对话在世界协程中同步执行；超过 2 秒时由独立计时器记录卡住的 NPC，
 		// 避免整条线路停顿时完全没有诊断线索。计时器只记录，不访问或修改世界状态。
 		talkWatch := time.AfterFunc(2*time.Second, func() {
+			buf := make([]byte, 1<<20)
+			stackN := runtime.Stack(buf, true)
 			w.log.Error("NPC 对话处理超过 2 秒，可能阻塞世界协程",
 				"charID", charID, "npcID", npcID, "npc", n.name,
-				"function", n.npc.Function, "floor", n.floor, "x", n.x, "y", n.y)
+				"function", n.npc.Function, "floor", n.floor, "x", n.x, "y", n.y,
+				"goroutines", string(buf[:stackN]))
 		})
 		defer talkWatch.Stop()
 		switch n.npc.Function {
