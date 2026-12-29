@@ -62,6 +62,7 @@ mouse.attach(canvas);
 const ui = new Ui(assets, mouse);
 // 僅短邊為手機尺寸的觸控橫向畫面，桌面與直向維持原樣。
 const phoneLandscape = matchMedia("(orientation: landscape) and (pointer: coarse) and (max-height: 600px)");
+const touchChat = matchMedia("(pointer: coarse)");
 
 // ---------------------------------------------------------------------------
 // 游戏内时间与昼夜调色板（handletime.cpp）：一个 SA 日 = 5400 秒，分 1024「时」；
@@ -814,6 +815,7 @@ function keyDir(): number {
 let activeMenus: Menus | null = null; // 地图画面的菜单（NPC 窗口画完后要补画 ESC 系统菜单）
 class FieldScreen implements Screen {
   private input: InputBox | null = null;
+  private touchChatEntry: HTMLButtonElement | null = null;
   private channel: "near" | "party" | "family" | "world" | "allserv" = "near";
   private talkTarget: number | null = null;
   private moveMode = false; // 原版 MOUSE_CURSOR_MODE_MOVE
@@ -879,7 +881,11 @@ class FieldScreen implements Screen {
     }
   }
 
-  leave() { this.input?.remove(); this.input = null; this.menus.leave(); }
+  leave() {
+    this.input?.remove(); this.input = null;
+    this.touchChatEntry?.remove(); this.touchChatEntry = null;
+    this.menus.leave();
+  }
 
   /** 心情图示（lssproto_MA_send）：自己先画（setCharMind），服务端广播给看得到的人；上一个还在播就不送 */
   sendMind(icon: number) {
@@ -903,14 +909,71 @@ class FieldScreen implements Screen {
     this.channel = order[(order.indexOf(this.channel) + 1) % order.length] ?? "near";
   }
 
+  /** 手機地圖提供原聊天輸入行的觸控入口；直接在原生 click 事件內 focus 才能喚起 iOS 鍵盤。 */
+  private canTouchChat() {
+    return touchChat.matches && !!field?.self && !battle && !modal && !this.menus.windowOpen() && !this.panel.etcOpen && !this.chatWnd;
+  }
+
+  private touchChatLeft() { return `${(sceneInset() + 70) / sceneWidth * 100}%`; }
+
+  private styleTouchChatInput(el: HTMLInputElement) {
+    // InputBox.layoutAll 會按畫布重算座標；手機聊天需保留可讀的 CSS 像素尺寸，避免 iOS 聚焦自動放大。
+    Object.assign(el.style, { left: this.touchChatLeft(), top: "auto", bottom: "5%",
+      width: "min(45%, 320px)", height: "38px", lineHeight: "normal", fontSize: "16px",
+      boxSizing: "border-box", padding: "0 8px", border: "1px solid #a0a0a4", borderRadius: "4px",
+      background: "rgba(0,0,0,0.85)", zIndex: "2" });
+  }
+
+  syncTouchChat() {
+    const allowed = this.canTouchChat();
+    if (allowed && !this.touchChatEntry) {
+      const entry = document.createElement("button");
+      entry.type = "button"; entry.textContent = "點此聊天";
+      entry.setAttribute("aria-label", "開啟聊天輸入");
+      Object.assign(entry.style, { position: "absolute", bottom: "5%", width: "min(40%, 120px)", height: "44px",
+        font: "16px system-ui, sans-serif", color: "#fff", background: "rgba(0,0,0,0.72)",
+        border: "1px solid #a0a0a4", borderRadius: "4px", padding: "0 8px", zIndex: "2" });
+      entry.addEventListener("click", () => {
+        if (this.canTouchChat() && !this.input) this.openChatInput("", true);
+      });
+      canvas.parentElement!.append(entry);
+      this.touchChatEntry = entry;
+    }
+    if (this.touchChatEntry) {
+      this.touchChatEntry.style.left = this.touchChatLeft();
+      this.touchChatEntry.hidden = !allowed || !!this.input;
+    }
+    if (this.input?.el.dataset.touchChat === "true") {
+      this.styleTouchChatInput(this.input.el);
+      this.input.el.hidden = !allowed;
+    }
+  }
+
   /** 打开画面下方的聊天输入行，text 是预先填进去的字（密语的 "/tell 名字 "） */
-  private openChatInput(text = "") {
+  private openChatInput(text = "", touch = false) {
     this.input = new InputBox(canvas, 70, 554, 600, 16, { maxLength: 120 });
     this.input.el.style.color = FONT_PAL[settings.chatColor];
     if (text) this.input.el.value = text;
+    if (touch) {
+      const box = this.input;
+      box.el.dataset.touchChat = "true";
+      box.el.placeholder = "輸入訊息";
+      box.el.setAttribute("aria-label", "聊天訊息");
+      box.el.inputMode = "text"; box.el.enterKeyHint = "send";
+      this.styleTouchChatInput(box.el);
+      box.el.addEventListener("blur", () => {
+        // 收起空白鍵盤時恢復入口；非空草稿保留，方便再次點擊繼續輸入。
+        if (this.input === box && !box.value.trim()) { box.remove(); this.input = null; }
+      });
+    }
     let histNo = -1; // chat.cpp：↑↓ 翻输入历史（64 条），↓ 到底清空
     this.input.el.addEventListener("keydown", (e) => {
-      if (e.key === "Enter") { e.stopPropagation(); this.sendChat(); }
+      if (e.key === "Enter") {
+        e.stopPropagation();
+        if (touch && (e.isComposing || e.keyCode === 229)) return; // 中文選字的 Enter 不提前送出
+        if (touch) e.preventDefault();
+        this.sendChat();
+      }
       if (e.key === "Escape") { e.stopPropagation(); this.input?.remove(); this.input = null; }
       if (e.key === "Tab") { e.preventDefault(); e.stopPropagation(); this.cycleChannel(); }
       // F1~F8：把记录文字插进输入行（chat.cpp：输入中按 F 键插入预存短句）
@@ -931,7 +994,10 @@ class FieldScreen implements Screen {
         this.input.el.value = chatHistory[histNo];
       }
     });
-    setTimeout(() => this.input?.focus(), 0);
+    if (touch) {
+      if (this.touchChatEntry) this.touchChatEntry.hidden = true;
+      this.input.focus(); // 不延遲到下一幀，保留 iOS 的使用者觸控授權。
+    } else setTimeout(() => this.input?.focus(), 0);
   }
 
   showDuelResult(delta: number, dp: number) { this.menus.showDuelResult(delta, dp); }
@@ -1351,6 +1417,7 @@ function runFrame(now: number) {
   ctx2d.clearRect(-sceneInset(), 0, sceneWidth, 600);
   drawOverlay(ctx2d, ui);
   InputBox.layoutAll();
+  if (screen instanceof FieldScreen) screen.syncTouchChat();
   keyPressed.clear();
   assets.tick();
   frames++;
