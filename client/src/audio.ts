@@ -45,15 +45,8 @@ export class Sound {
     this.settings = settings;
     // iOS Safari 的 AudioContext 可能先以 suspended 建立；必須在使用者手勢中 resume，
     // 而且要等真的進入 running 才移除監聽，避免第一次手勢沒有成功解鎖後永遠無聲。
-    const unlock = () => {
-      void this.unlock().then(() => {
-        if (this.ctx?.state === "running") {
-          removeEventListener("pointerdown", unlock);
-          removeEventListener("touchend", unlock);
-          removeEventListener("keydown", unlock);
-        }
-      });
-    };
+    // 保持監聽：iOS Safari 切回前景後可能再次 suspend，下一次手勢要能重新 resume。
+    const unlock = () => { void this.unlock(); };
     addEventListener("pointerdown", unlock, { passive: true });
     addEventListener("touchend", unlock, { passive: true });
     addEventListener("keydown", unlock);
