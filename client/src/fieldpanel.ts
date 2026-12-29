@@ -29,19 +29,22 @@ const EXTRA_Y = 4, EXTRA_X = [194, 225, 256, 287, 318].map((x) => x - BTN_SHIFT 
 // PLAQUE_CUT = 292 = 最后一个钮（相簿）右缘 284 + 8，右端留 8 像素石面，和钮左移（BTN_SHIFT）之前的松紧一样；
 // 以前是 324（名片钮删掉、钮左移 32 以后没跟着收），石板右端多出 32 像素空石面。
 const PLAQUE_CUT = 292, PLAQUE_EDGE = 14;
-export interface FieldPanelLayout { scale: number; leftX: number; rightX: number; rightY: number; }
+export interface FieldPanelLayout { scale: number; leftScale?: number; leftX: number; rightX: number; rightY: number; controlsX?: number; controlsY?: number; }
 export const DESKTOP_FIELD_PANEL: FieldPanelLayout = { scale: 1, leftX: 0, rightX: 800, rightY: 0 };
 
 /** 手機橫向保留兩組原有圖示，盡量避開右上方既有 ASSA 面板。 */
-export function mobileFieldPanelLayout(width: number, assaLeft: number): FieldPanelLayout {
+export function mobileFieldPanelLayout(width: number, assaLeft: number, assaRight = width, assaBottom = 54): FieldPanelLayout {
   const inset = (width - 800) / 2, leftX = -inset + 8;
   const edge = 800 + inset - 8;
   const rightX = Math.min(edge, assaLeft - 8);
   const space = rightX - leftX;
-  if (space >= 482) return { scale: Math.min(1.5, (space - 12) / 470), leftX, rightX, rightY: 0 };
+  const leftScale = Math.min(1.5, Math.max(1, (space - 12) / 306));
+  const controlsX = assaLeft + Math.max(4, (assaRight - assaLeft - 100) / 2);
+  const controlsY = assaBottom + 4;
+  if (space >= 482) return { scale: 1, leftScale, leftX, rightX, rightY: 0, controlsX, controlsY };
   // 狹窄或面板展開時，兩組錯開高度，不互相覆蓋。
   const scale = Math.max(1, Math.min(1.5, space / 306));
-  return { scale, leftX, rightX: Math.min(edge, leftX + 164 * scale), rightY: 54 * scale + 8 };
+  return { scale: 1, leftScale: Math.min(1.5, Math.max(1, space / 306)), leftX, rightX: Math.min(edge, leftX + 164), rightY: 54 * scale + 8, controlsX, controlsY };
 }
 
 // 图示（每格 1 像素，# 为图示）：人物（状态）、脚印（宠物）。放在钮里面 22×23 的石底中间
@@ -266,8 +269,9 @@ export class FieldPanel {
     // 原版画在 (148, 27)，但这套资源的 28553 锚点偏了 17 像素（左边出画面、底图上的字和钮错开），右移对齐
     const leftGroup = ui.markGroup(), { scale, leftX, rightX, rightY } = layout;
     const mobile = layout !== DESKTOP_FIELD_PANEL;
+    const leftScale = layout.leftScale ?? scale;
     this.plaque(148 + 17, 27);
-    rects.push([leftX, 0, leftX + (PLAQUE_CUT + PLAQUE_EDGE) * scale, 54 * scale]);
+    rects.push([leftX, 0, leftX + (PLAQUE_CUT + PLAQUE_EDGE) * leftScale, 54 * leftScale]);
     if (mobile) ui.hitBox(0, 0, PLAQUE_CUT + PLAQUE_EDGE, 54, "fp-left-background", false);
     const tip = (id: string, text: string) => { if (ui.hovered(id)) ui.bottomLine = text; };
     const btn = (img: number, x: number, y: number, id: string, pressed = img + 1) => {
@@ -306,28 +310,40 @@ export class FieldPanel {
       tip("fp-album", "宠物相簿。（Ctrl+A）");
     }
 
-    ui.transformGroup(leftGroup, scale, leftX, 0);
+    ui.transformGroup(leftGroup, leftScale, leftX, 0);
     // 右上：同一組圖與熱區等比放大，保留原有功能。
     const rightGroup = ui.markGroup(), rightDx = rightX - 800 * scale;
     if (mobile) ui.hitBox(RX - 28, 0, RX + 136, 63, "fp-right-background", false);
     ui.image(CG.RIGHT, RX + 54, 33);
     this.amPm(RX + 68, 32);
     rects.push([(RX - 28) * scale + rightDx, rightY, rightX, rightY + 63 * scale]);
+    ui.transformGroup(rightGroup, scale, rightDx, rightY);
+
+    // 手机横向：将参战/决斗、动作、任务三个功能钮移到 ASSA 外挂面板正下方。
+    // 桌面版仍使用原版右上位置；手机上使用独立热区，避免遮住外挂与中间画面。
+    const controlsGroup = ui.markGroup();
     const f = h.floor();
     const watchOnly = f < 10000 && Math.floor(f / 1000) > 0 && f % 1000 === 7 || f === 130;
     const noJoin = [1008, 1021, 3008, 3021, 10919, 10920, 20711, 20712, 10204].includes(f);
-    if (btn(CG.JOIN, RX + 38, 32, "fp-join") && !noJoin && (!h.inParty() || h.isLeader())) {
+    const cx = mobile ? (layout.controlsX ?? rightX) : RX;
+    const cy = mobile ? (layout.controlsY ?? (rightY + 68)) : 0;
+    const joinX = mobile ? cx : cx + 38;
+    const actX = mobile ? cx + 32 : cx + 68;
+    const helpX = mobile ? cx + 64 : cx + 115;
+    const buttonY = mobile ? cy : 32;
+    if (btn(CG.JOIN, joinX, buttonY, "fp-join") && !noJoin && (!h.inParty() || h.isLeader())) {
       const t = h.front();
       if (t?.battle && this.canSend()) h.joinBattle();
     }
     tip("fp-join", watchOnly ? "观战。" : noJoin ? "不能加入战斗。" : "加入战斗。");
-    if (btn(CG.DUEL, RX + 38, 32, "fp-duel") && (!h.inParty() || h.isLeader()) && h.front() && this.canSend()) h.duel();
+    if (btn(CG.DUEL, joinX, buttonY, "fp-duel") && (!h.inParty() || h.isLeader()) && h.front() && this.canSend()) h.duel();
     tip("fp-duel", "跟其他玩家决斗。");
-    if (btn(CG.HELP, RX + 115, 33, "fp-help")) h.quests();
-    tip("fp-help", "任务查询。");
-    if (btn(CG.ACT, RX + 68, 32, "fp-act")) h.actions();
+    if (btn(CG.ACT, actX, buttonY, "fp-act")) h.actions();
     tip("fp-act", "人物的各种动作。");
-    ui.transformGroup(rightGroup, scale, rightDx, rightY);
+    if (btn(CG.HELP, helpX, buttonY, "fp-help")) h.quests();
+    tip("fp-help", "任务查询。");
+    if (mobile) rects.push([cx - 4, cy - 2, cx + 100, cy + 44]);
+    ui.transformGroup(controlsGroup, 1, 0, 0);
   }
 
   /** 左上石板（28553）配合钮的长度：左边画到 PLAQUE_CUT（原图不够长就用中段石面补），再接上原图最右边的石框边 */
