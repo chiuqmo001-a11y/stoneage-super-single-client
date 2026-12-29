@@ -47,6 +47,7 @@ type npcWindow struct {
 }
 
 func (w *World) sendWindow(p, n *entity, kind string, buttons, seq int, text string) {
+	w.log.Info("发送 NPC 对话窗口", "charID", p.id, "npcID", n.id, "npc", n.name, "kind", kind, "seq", seq, "textBytes", len(text))
 	p.window = &npcWindow{npc: n.id, seq: seq, kind: kind, buttons: buttons, text: text}
 	p.client.Send(&proto.NpcWindow{ID: n.id, Kind: kind, Buttons: buttons, Seq: seq, Text: text})
 }
