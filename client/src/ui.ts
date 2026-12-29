@@ -39,7 +39,7 @@ export function boxColor(now = performance.now()): string {
   return BOX_COLOR_TBL[0][0];
 }
 
-export interface Text { x: number; y: number; text: string; color: string; size?: number; align?: CanvasTextAlign; }
+export interface Text { x: number; y: number; text: string; color: string; size?: number; align?: CanvasTextAlign; weight?: number; strokeWidth?: number; }
 interface Hit { id: string; x1: number; y1: number; x2: number; y2: number; }
 export interface Box { x1: number; y1: number; x2: number; y2: number; color: string; fill: boolean; }
 /** 直接画在 2D 覆盖层上的小画布（自动地图这种逐像素画的东西），在方框与文字之前 */
@@ -340,6 +340,14 @@ export class Ui {
     for (let i = start.t; i < this.texts.length; i++) { const t = this.texts[i]; t.x = X(t.x); t.y = Y(t.y); t.size = (t.size ?? FONT_SIZE) * scale; }
   }
 
+  /** 強化指定視窗群組的文字字重與描邊，避免小字被粗黑邊吃掉。 */
+  clarifyTextGroup(start: ReturnType<Ui["markGroup"]>, weight = 600, strokeWidth = 1.75) {
+    for (let i = start.t; i < this.texts.length; i++) {
+      this.texts[i].weight = weight;
+      this.texts[i].strokeWidth = strokeWidth;
+    }
+  }
+
   /** StockFontBuffer：左上角对齐。给了 id 则文字可点击，悬停时照原版（hitFlag 2）加闪烁框 (x-3, y-4)–(x+宽+2, y+字高+4) */
   text(x: number, y: number, text: string, color: string, id?: string, size = FONT_SIZE): boolean {
     if (id) {
@@ -474,7 +482,8 @@ export function drawOverlay(ctx: CanvasRenderingContext2D, ui: Ui) {
   let lastAlign: CanvasTextAlign | "" = "";
   for (const t of ui.texts) {
     const size = t.size ?? FONT_SIZE;
-    if (size !== lastSize) { ctx.font = `${size}px ${FONT_FAMILY}`; lastSize = size; }
+    if (size !== lastSize) { ctx.font = `${t.weight ?? 400} ${size}px ${FONT_FAMILY}`; lastSize = size; }
+    ctx.lineWidth = t.strokeWidth ?? 2.5;
     let x = t.x, text = t.text, align = t.align ?? "left";
     if (align === "left" && (text.startsWith(" ") || text.endsWith(" "))) {
       const lead = text.length - text.trimStart().length;
