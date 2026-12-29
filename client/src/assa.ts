@@ -842,15 +842,6 @@ export class AssaPanel {
     const hdrBtns = document.createElement("div");
     hdrBtns.style.display = "flex";
     hdrBtns.style.gap = "5px";
-    // 外掛視窗位置獨立保存；拖曳標題列即可移動，縮放或收合不會把它彈回右上角。
-    let savedPanelPos: { x: number; y: number } | null = null;
-    try {
-      const rawPos = localStorage.getItem("sa.assa.position");
-      if (rawPos) {
-        const p = JSON.parse(rawPos) as { x?: number; y?: number };
-        if (Number.isFinite(p.x) && Number.isFinite(p.y)) savedPanelPos = { x: Number(p.x), y: Number(p.y) };
-      }
-    } catch { /* ignore */ }
     try {
       const savedZoom = localStorage.getItem("sa.assa.zoom");
       const z = parseFloat(savedZoom ?? "1.2");
@@ -869,15 +860,9 @@ export class AssaPanel {
       this.root.style.setProperty("--assa-zoom", String(z));
       (this.root.style as unknown as Record<string, string>).zoom = String(z);
       const edge = Math.max(4, Math.round(8 / z));
-      if (savedPanelPos) {
-        this.root.style.left = `${savedPanelPos.x}px`;
-        this.root.style.top = `${savedPanelPos.y}px`;
-        this.root.style.right = "auto";
-      } else {
-        this.root.style.left = "auto";
-        this.root.style.top = `${edge}px`;
-        this.root.style.right = `${edge}px`;
-      }
+      this.root.style.left = "auto";
+      this.root.style.top = `${edge}px`;
+      this.root.style.right = `${edge}px`;
       if (this.collapsed) {
         this.root.style.width = "auto";
         this.root.style.height = "auto";
@@ -907,50 +892,6 @@ export class AssaPanel {
     hdrBtns.append(zoomBtn, toggleBtn);
     header.appendChild(hdrBtns);
     this.root.appendChild(header);
-
-    // 拖曳標題列移動整個外掛；按鈕仍保留原本點擊行為，觸控與滑鼠皆可使用。
-    let dragPointer: number | null = null;
-    let dragStartX = 0, dragStartY = 0, panelStartX = 0, panelStartY = 0;
-    const clampPanelPosition = (x: number, y: number) => {
-      const rect = this.root.getBoundingClientRect();
-      const maxX = Math.max(0, window.innerWidth - rect.width);
-      const maxY = Math.max(0, window.innerHeight - rect.height);
-      return { x: Math.max(0, Math.min(maxX, x)), y: Math.max(0, Math.min(maxY, y)) };
-    };
-    header.title = "按住此標題列拖曳，可移動 ASSA 外掛";
-    header.addEventListener("pointerdown", (ev) => {
-      if ((ev.target as HTMLElement).closest("button")) return;
-      const rect = this.root.getBoundingClientRect();
-      dragPointer = ev.pointerId;
-      dragStartX = ev.clientX; dragStartY = ev.clientY;
-      panelStartX = rect.left; panelStartY = rect.top;
-      header.setPointerCapture(ev.pointerId);
-      ev.preventDefault();
-    });
-    header.addEventListener("pointermove", (ev) => {
-      if (dragPointer !== ev.pointerId) return;
-      const p = clampPanelPosition(panelStartX + ev.clientX - dragStartX, panelStartY + ev.clientY - dragStartY);
-      this.root.style.left = `${p.x}px`;
-      this.root.style.top = `${p.y}px`;
-      this.root.style.right = "auto";
-      savedPanelPos = p;
-    });
-    const finishPanelDrag = (ev: PointerEvent) => {
-      if (dragPointer !== ev.pointerId) return;
-      dragPointer = null;
-      try { localStorage.setItem("sa.assa.position", JSON.stringify(savedPanelPos)); } catch { /* ignore */ }
-    };
-    header.addEventListener("pointerup", finishPanelDrag);
-    header.addEventListener("pointercancel", finishPanelDrag);
-    window.addEventListener("resize", () => {
-      if (!savedPanelPos) return;
-      const p = clampPanelPosition(savedPanelPos.x, savedPanelPos.y);
-      savedPanelPos = p;
-      this.root.style.left = `${p.x}px`;
-      this.root.style.top = `${p.y}px`;
-      this.root.style.right = "auto";
-      try { localStorage.setItem("sa.assa.position", JSON.stringify(p)); } catch { /* ignore */ }
-    });
 
     const tabs = document.createElement("div");
     tabs.className = "assa-tabs";
@@ -3382,9 +3323,7 @@ export class AssaPanel {
         flex: 0 0 auto; display: flex; align-items: center; justify-content: space-between; gap: 10px;
         padding: 7px 10px; background: rgba(200, 160, 96, 0.18); border-bottom: 1px solid rgba(200,160,96,0.38);
         font-weight: 700; font-size: 14px; color: #ffd84a;
-        cursor: grab; touch-action: none; user-select: none; -webkit-user-select: none;
       }
-      .assa-header:active { cursor: grabbing; }
       .assa-toggle {
         background: #2b3245; color: #ffd84a; border: 1px solid #c8a060; border-radius: 4px;
         padding: 2px 8px; cursor: pointer; font-size: 12px; font-weight: 600;
