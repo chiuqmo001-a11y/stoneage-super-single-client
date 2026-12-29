@@ -16,6 +16,11 @@ export const MOVE: [number, number][] = [[-1, 1], [-1, 0], [-1, -1], [0, -1], [1
 export let STEP_MS = 260;     // 自己每走一格的时长；原版 260 ms（服务端最短 200 ms，留出余量），服务端按 rules.walkSpeed 缩放后在 EnterFloor.step 送来
 export function setStepMs(ms: number) { if (ms >= 50 && ms <= 2000) STEP_MS = ms; }
 const VIEW = 15;              // 请求地图的半径
+// 由等角投影的畫面四角推算需要的地圖格數，額外一格留給步行插值。
+// 最寬 2048×600 時半徑為 24（49×49），仍在既有 MapReq 的 64×64 限制內。
+export function fieldViewRadius(width: number): number {
+  return width <= 800 ? VIEW : Math.max(VIEW + 1, Math.ceil(width / 128 + 324 / 48) + 1);
+}
 const CG_INVISIBLE = 99;      // 小于等于该值的地块 / 物件编号不绘制（map.cpp drawMap：tile > CG_INVISIBLE 才画；含 20..59 的声音记号、60..79 的事件标记）
 
 // 循环播放的动作（character.cpp：挥手、高兴、生气、悲伤、走动、站立、点头）
@@ -228,7 +233,7 @@ export class Field {
   self: Actor | null = null;
   actors = new Map<number, Actor>();
   wantDir = -1;
-  wideView = false; // 只在手機橫向地圖多預載一圈，伺服器同步協議不變。
+  viewportWidth = 800; // 手機橫向只擴展地形預載，伺服器實體同步規則不變。
   target: [number, number, avoidWarps?: boolean] | null = null;
   /**
    * 这次走路把 NPC 当成挡路的东西（原版 NPC 站着的格子走不上去；2026-11-28 用户：人物常常走到 NPC 身上，然后就不好对话）。
@@ -527,7 +532,7 @@ export class Field {
       }
       run = null;
     };
-    const radius = VIEW + (this.wideView ? 1 : 0);
+    const radius = fieldViewRadius(this.viewportWidth);
     const yMax = Math.min(this.height - 1, s.y + radius);
     for (let y = Math.max(0, s.y - radius); y <= yMax; y++) {
       let x1 = Infinity, x2 = -Infinity;
@@ -739,7 +744,7 @@ export class Field {
     const cy = H / 2 + 24, left = cx - W / 2;
     const sx = (x: number, y: number) => cx + (x - px + (y - py)) * 32;
     const sy = (x: number, y: number) => cy + (y - py - (x - px)) * 24;
-    const R = VIEW + 2;
+    const R = fieldViewRadius(W) + 2;
     const x0 = Math.max(0, Math.floor(px) - R), x1 = Math.min(this.width - 1, Math.ceil(px) + R);
     const y0 = Math.max(0, Math.floor(py) - R), y1 = Math.min(this.height - 1, Math.ceil(py) + R);
 

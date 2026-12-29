@@ -49,20 +49,53 @@ export interface Pic { canvas: HTMLCanvasElement; x: number; y: number; }
 export let sceneWidth = 800;
 export const sceneInset = () => (sceneWidth - 800) / 2;
 
+/** 保留 600 邏輯像素的垂直視野；擴寬到可用比例，使用相同的 x/y 縮放。 */
+export function fitFieldViewport(availableWidth: number, availableHeight: number) {
+  const width = Math.max(800, Math.min(2048, Math.floor(availableWidth / availableHeight * 300) * 2));
+  const scale = Math.min(availableWidth / width, availableHeight / 600);
+  return { width, displayWidth: width * scale, displayHeight: 600 * scale };
+}
+
+function setViewportProperty(el: HTMLElement, name: string, value: string): boolean {
+  if (el.style.getPropertyValue(name) === value) return false;
+  if (value) el.style.setProperty(name, value);
+  else el.style.removeProperty(name);
+  return true;
+}
+
 /** 僅手機橫向地圖啟用；回傳座標轉換是否改變，以清除旋轉時未完成的點擊。 */
 export function setFieldViewport(canvas: HTMLCanvasElement, wide: boolean): boolean {
-  if (document.body.classList.contains("wide-field") !== wide) document.body.classList.toggle("wide-field", wide);
+  const body = document.body, stage = canvas.parentElement!;
+  const modeChanged = body.classList.contains("wide-field") !== wide;
+  if (modeChanged) body.classList.toggle("wide-field", wide);
   let width = 800;
+  let resized = modeChanged;
   if (wide) {
-    const r = canvas.getBoundingClientRect();
-    if (r.width > 0 && r.height > 0) {
-      // 偶數邏輯像素讓中央區域與精靈仍對齊原本的像素座標。
-      width = Math.max(800, Math.min(1088, Math.round(r.width / r.height * 300) * 2));
+    // Safari 的網址列、分頁列及鍵盤都可能改變可視高度；不干涉使用者的捏合縮放。
+    const vv = window.visualViewport;
+    const visible = vv && Math.abs(vv.scale - 1) < 0.01 ? vv : null;
+    resized = setViewportProperty(body, "--field-visible-height", visible && visible.height > 0 ? `${visible.height}px` : "") || resized;
+    const style = getComputedStyle(body);
+    const px = (value: string) => Number.parseFloat(value) || 0;
+    const w = Math.min(body.clientWidth, visible?.width ?? Infinity) - px(style.paddingLeft) - px(style.paddingRight);
+    const h = Math.min(body.clientHeight, visible?.height ?? Infinity) - px(style.paddingTop) - px(style.paddingBottom);
+    if (w > 0 && h > 0) {
+      const fit = fitFieldViewport(w, h);
+      width = fit.width;
+      resized = setViewportProperty(stage, "--field-display-width", `${fit.displayWidth}px`) || resized;
+      resized = setViewportProperty(stage, "--field-display-height", `${fit.displayHeight}px`) || resized;
+    } else {
+      // 旋轉時 Safari 偶爾暫時回報 0，保留上一幀，避免重建為錯誤尺寸。
+      width = sceneWidth;
     }
+  } else if (modeChanged) {
+    setViewportProperty(body, "--field-visible-height", "");
+    setViewportProperty(stage, "--field-display-width", "");
+    setViewportProperty(stage, "--field-display-height", "");
   }
-  if (width === sceneWidth) return false;
+  const changed = resized || width !== sceneWidth;
   sceneWidth = width;
-  return true;
+  return changed;
 }
 
 export class Mouse {

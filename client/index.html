@@ -22,14 +22,16 @@
   /* 手機橫向地圖：只擴展原畫布，中央介面仍使用既有座標，桌面不套用。 */
   body.wide-field {
     height: 100vh; height: 100dvh;
+    height: min(100vh, var(--field-visible-height, 100vh));
+    height: min(100dvh, var(--field-visible-height, 100dvh));
     box-sizing: border-box;
     padding: env(safe-area-inset-top, 0px) env(safe-area-inset-right, 0px) env(safe-area-inset-bottom, 0px) env(safe-area-inset-left, 0px);
   }
   body.wide-field .stage {
-    width: min(100%, calc((100vh - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px)) * 1088 / 600));
-    width: min(100%, calc((100dvh - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px)) * 1088 / 600));
-    height: min(calc(100vh - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px)), calc((100vw - env(safe-area-inset-left, 0px) - env(safe-area-inset-right, 0px)) * 3 / 4));
-    height: min(calc(100dvh - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px)), calc((100vw - env(safe-area-inset-left, 0px) - env(safe-area-inset-right, 0px)) * 3 / 4));
+    /* ui.ts 依 Safari 實際可視區計算一個統一縮放比例，兩張畫布使用相同的尺寸。 */
+    flex: none;
+    width: var(--field-display-width, 100%);
+    height: var(--field-display-height, 100%);
   }
   body.wide-field .stage canvas { height: 100%; aspect-ratio: auto; }
   /* ?debug 的数据：独立一层盖在画面上面，自带深色底，不会被游戏的字和图盖住 */

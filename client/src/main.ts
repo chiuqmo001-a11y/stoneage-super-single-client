@@ -1295,7 +1295,7 @@ function runFrame(now: number) {
     mouse.x = mouse.y = -1;
     mouse.down = mouse.clicked = mouse.rightClicked = false;
   }
-  if (field) field.wideView = sceneWidth > 800;
+  if (field) field.viewportWidth = sceneWidth;
   ui.begin();
   // NPC 窗口和 ESC 菜单同时开着时，ESC 菜单在最上面：Esc 先关它，不让 NPC 窗口抢到这一下
   if (modal && activeMenus?.systemOpen && keyPressed.has("Escape")) { activeMenus.closeSystem(); uiSe(203); keyPressed.delete("Escape"); }
