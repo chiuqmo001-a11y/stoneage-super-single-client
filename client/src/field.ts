@@ -251,6 +251,16 @@ export class Field {
     }
     return false;
   }
+  /** 建立本次尋路用的 NPC 阻擋格快取，避免每檢查一格就重掃所有 actors。 */
+  private solidNpcTiles(): Set<number> {
+    const blocked = new Set<number>();
+    for (const a of this.actors.values()) {
+      if (a.kind === "npc" && a.name !== "" && a.sprite > 0 && a.family === "" && a !== this.self) {
+        blocked.add(a.y * this.width + a.x);
+      }
+    }
+    return blocked;
+  }
   hideOthers = false; // 系统菜单「人物屏蔽」：不画其他玩家
   showNames = true;   // F11：别人头上的名字（nameOverTheHeadFlag）
   corrections = 0;
@@ -589,8 +599,11 @@ export class Field {
     if (d < 0 && this.target) {
       if (this.pathGoal !== `${this.target}`) {
         const [tx, ty, avoidWarps] = this.target;
+        // 同一輪規劃共用一次 NPC 格位快取；不要在每個候選格／路徑步驟重掃 actors。
+        const npcBlocked = this.solidNpcTiles();
+        const npcAt = (x: number, y: number) => npcBlocked.has(y * this.width + x);
         const plan = (solid: boolean) => {
-          const hit = (x: number, y: number) => !this.canEnter(x, y) || (solid && this.solidNpcAt(x, y))
+          const hit = (x: number, y: number) => !this.canEnter(x, y) || (solid && npcAt(x, y))
             || (!!avoidWarps && (x !== tx || y !== ty) && this.walk[y * this.width + x] === 3);
           const reachesAt = (route: number[], gx: number, gy: number) => {
             const [ex, ey] = route.reduce(([x, y], d) => [x + MOVE[d][0], y + MOVE[d][1]], [s.x, s.y]);
@@ -600,11 +613,11 @@ export class Field {
           // NPC 本身是不可通行格：不可把它當尋路終點再跑 BFS，否則目標永遠不可達時
           // BFS 會掃完整個連通地圖，手機主執行緒就像整個遊戲凍結。改以 NPC 周圍
           // 可站立的八個相鄰格為候選終點，只用有上限的原版直線路徑，不對 NPC 格做全圖搜尋。
-          if (solid && this.solidNpcAt(tx, ty)) {
+          if (solid && npcAt(tx, ty)) {
             let best: { path: number[]; lastDir: number; score: number } | null = null;
             for (let d = 0; d < 8; d++) {
               const gx = tx + MOVE[d][0], gy = ty + MOVE[d][1];
-              if (!this.canEnter(gx, gy) || this.solidNpcAt(gx, gy)) continue;
+              if (!this.canEnter(gx, gy) || npcAt(gx, gy)) continue;
               const route = routeTo(s.x, s.y, gx, gy, hit);
               const reached = reachesAt(route.route, gx, gy);
               const score = route.route.length + (reached ? 0 : 10000);
@@ -619,7 +632,7 @@ export class Field {
           const r = routeTo(s.x, s.y, tx, ty, hit);
           // 一般地面目標仍保留 BFS 繞障；NPC 目標已在上方改成相鄰格尋路。
           const reaches = (route: number[]) => reachesAt(route, tx, ty);
-          const bfs = reaches(r.route) ? [] : this.findPath(s.x, s.y, tx, ty, 40, solid);
+          const bfs = reaches(r.route) ? [] : this.findPath(s.x, s.y, tx, ty, 40, solid, npcBlocked);
           const useBfs = bfs.length > 0 && (reaches(bfs) || r.route.length === 0);
           const path = useBfs ? bfs : r.route;
           return { path, finalDir: useBfs ? -1 : r.lastDir, ok: reaches(path) };
@@ -627,7 +640,7 @@ export class Field {
         let p = plan(this.solid);
         this.passNpc = false;
         // 把 NPC 当障碍走不到、目标那一格本身又不是 NPC：多半是 NPC 堵住了唯一的过道，这一段准许穿过去（终点不在 NPC 身上）
-        if (this.solid && !p.ok && !this.solidNpcAt(tx, ty)) {
+        if (this.solid && !p.ok && !npcAt(tx, ty)) {
           const q = plan(false);
           if (q.ok) { p = q; this.passNpc = true; }
         }
@@ -682,7 +695,7 @@ export class Field {
    * 8 方向 BFS，只走已收到且可通行的格子，返回方向序列。目标不可达时走到离目标最近的可达格。
    * 传送点只能作为终点，避免路过时被传走。
    */
-  findPath(sx: number, sy: number, tx: number, ty: number, limit = 40, solid = false): number[] {
+  findPath(sx: number, sy: number, tx: number, ty: number, limit = 40, solid = false, npcBlocked?: Set<number>): number[] {
     limit = Math.max(limit, 4 * Math.max(Math.abs(tx - sx), Math.abs(ty - sy))); // 世界地图点的远目标：深度跟着距离放大
     const W = this.width, key = (x: number, y: number) => y * W + x;
     const prev = new Map<number, [number, number]>(); // 格 → [上一格, 方向]
@@ -700,7 +713,7 @@ export class Field {
         if (k !== start && this.walk[k] === 3) continue; // 不穿过传送点
         for (let d = 0; d < 8; d++) {
           const nx = x + MOVE[d][0], ny = y + MOVE[d][1], nk = key(nx, ny);
-          if (prev.has(nk) || !this.canEnter(nx, ny) || (solid && this.solidNpcAt(nx, ny))) continue;
+          if (prev.has(nk) || !this.canEnter(nx, ny) || (solid && (npcBlocked ? npcBlocked.has(nk) : this.solidNpcAt(nx, ny)))) continue;
           prev.set(nk, [k, d]);
           next.push(nk);
         }
