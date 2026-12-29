@@ -859,6 +859,10 @@ export class AssaPanel {
       const z = this.panelZoom;
       this.root.style.setProperty("--assa-zoom", String(z));
       (this.root.style as unknown as Record<string, string>).zoom = String(z);
+      // ASSA 是遊戲畫布內的 HTML 浮層：以 .stage 為定位父層，不再固定在整個瀏覽器視窗。
+      const stage = this.root.parentElement as HTMLElement | null;
+      const stageW = stage?.clientWidth || window.innerWidth;
+      const stageH = stage?.clientHeight || window.innerHeight;
       const edge = Math.max(4, Math.round(8 / z));
       this.root.style.left = "auto";
       this.root.style.top = `${edge}px`;
@@ -868,13 +872,12 @@ export class AssaPanel {
         this.root.style.height = "auto";
         this.root.style.maxHeight = "none";
       } else {
-        const availW = Math.min(430, Math.max(260, Math.floor((window.innerWidth - 20) / z)));
-        const availH = Math.max(260, Math.floor((window.innerHeight - 18) / z));
+        const availW = Math.max(180, Math.min(430, Math.floor((stageW - 16) / z)));
+        const availH = Math.max(120, Math.floor((stageH - 16) / z));
         this.root.style.width = `${availW}px`;
         this.root.style.height = `${availH}px`;
         this.root.style.maxHeight = `${availH}px`;
       }
-      document.body.style.setProperty("--assa-reserve", `${Math.round(Math.min(430, (window.innerWidth - 20) / z) * z + 20)}px`);
       zoomBtn.textContent = `${Math.round(z * 100)}%`;
       try { localStorage.setItem("sa.assa.zoom", String(z)); } catch { /* ignore */ }
     };
@@ -925,7 +928,10 @@ export class AssaPanel {
     window.addEventListener("resize", () => applyZoom());
 
     this.root.style.display = "none"; // 进游戏之前不显示（setVisible）
-    document.body.appendChild(this.root);
+    // 放進遊戲 4:3 stage，跟隨畫布縮放與置中，不再浮在畫布外的黑邊上。
+    const gameStage = document.querySelector(".stage");
+    if (!gameStage) throw new Error("找不到遊戲 .stage 畫布容器");
+    gameStage.appendChild(this.root);
     if (window.innerWidth < 1120) {
       this.collapsed = true;
       this.root.classList.add("collapsed");
@@ -997,7 +1003,7 @@ export class AssaPanel {
     this.visible = on;
     if (on) this.syncBotChar();
     this.root.style.display = on ? "" : "none";
-    document.body.classList.toggle("assa-open", on && !this.collapsed);
+    // 外掛已在畫布內，不再透過 body class 挪動遊戲畫布。
     if (on) this.applyZoomFn();
   }
 
@@ -1005,7 +1011,7 @@ export class AssaPanel {
     if (!this.visible) return; // 还没进游戏：F9 不做事
     this.collapsed = !this.collapsed;
     this.root.classList.toggle("collapsed", this.collapsed);
-    document.body.classList.toggle("assa-open", !this.collapsed);
+    // 外掛已在畫布內，展開/收合不改變遊戲畫布位置。
     this.toggleBtn.textContent = this.collapsed ? "展开" : "收起";
     this.applyZoomFn();
     if (!this.collapsed) this.render();
@@ -3309,7 +3315,7 @@ export class AssaPanel {
       #assa-panel, #assa-panel * { box-sizing: border-box; }
       #assa-panel {
         --assa-zoom: 1.2;
-        position: fixed; right: 8px; top: 8px;
+        position: absolute; right: 8px; top: 8px;
         width: min(430px, calc((100vw - 24px) / var(--assa-zoom)));
         height: calc((100dvh - 18px) / var(--assa-zoom));
         max-height: calc((100dvh - 18px) / var(--assa-zoom));
