@@ -73,7 +73,7 @@ export class LoginScreen implements Screen {
       this.bgCanvas = canvas;
     };
     bg.onerror = () => { this.bgCanvas = null; };
-    bg.src = "/assets/login-family.webp?v=20261229-1";
+    bg.src = "/assets/login-family.png?v=20261229-2";
     // 依新底圖灰色輸入欄位置（以原圖等比例放大至 640×480，再置中）。
     this.id = new InputBox(this.app.canvas, 402, 244, 130, 18, { maxLength: 16 });
     this.pass = new InputBox(this.app.canvas, 402, 282, 130, 18, { password: true, maxLength: 64 });
