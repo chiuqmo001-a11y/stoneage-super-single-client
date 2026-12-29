@@ -455,7 +455,7 @@ export function fitView(canvas: HTMLCanvasElement) {
 
 /** 2D 覆盖层：字与方框按实际像素画（800×600 的字被拉大后，字和 1 像素的黑色阴影会糊成重影），逻辑座标仍是 800×600 */
 export function fitOverlay(canvas: HTMLCanvasElement, ctx: CanvasRenderingContext2D) {
-  const [w, h] = trackDeviceSize(canvas, 3200, 2400);
+  const [w, h] = trackDeviceSize(canvas, 4096, 3072);
   if (canvas.width !== w || canvas.height !== h) { canvas.width = w; canvas.height = h; }
   const kx = canvas.width / sceneWidth;
   ctx.setTransform(kx, 0, 0, canvas.height / 600, sceneInset() * kx, 0);
