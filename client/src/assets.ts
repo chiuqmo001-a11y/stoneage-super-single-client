@@ -134,7 +134,9 @@ export class Assets {
   }
 
   private pageUrl(set: number, page: number) {
-    return `${this.root}pages/${SETS[set]}/${String(page).padStart(5, "0")}.${this.manifest.pageFormat ?? "png"}`;
+    const path = `${this.root}pages/${SETS[set]}/${String(page).padStart(5, "0")}.${this.manifest.pageFormat ?? "png"}`;
+    // 登录底图更新后绕过 iPhone / Safari 对旧图集页的缓存。
+    return set === 0 && page === 5048 ? `${path}?v=family-exploration-20261229` : path;
   }
 
   private setTexture(slot: PageSlot, tex: Texture) {
