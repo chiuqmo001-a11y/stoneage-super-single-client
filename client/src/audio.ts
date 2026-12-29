@@ -131,11 +131,12 @@ export class Sound {
       const masterGain = this.master?.gain.value ?? 1;
       this.outputTestStatus = `已排程 660Hz；ctx=${ctx.state}（Master=${masterGain.toFixed(2)}，mute=${this.settings().mute ? "是" : "否"}）`;
       osc.onended = () => { osc.disconnect(); gain.disconnect(); };
-      void resumePromise.then(() => {
-        this.outputTestStatus = `測試音已啟動；ctx=${ctx!.state}（660Hz）`;
-      }).catch((e) => {
+      try {
+        await resumePromise;
+        this.outputTestStatus = `測試音已啟動；ctx=${ctx.state}（660Hz）`;
+      } catch (e) {
         this.outputTestStatus = `resume 失敗：${String(e)}`;
-      });
+      }
     } catch (e) {
       this.outputTestStatus = `測試失敗：${String(e)}`;
     }
