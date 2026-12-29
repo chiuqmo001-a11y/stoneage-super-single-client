@@ -276,7 +276,7 @@ export class Menus {
   }
 
   /** 縮放單一視窗群組：圖、文字、按鈕熱區一起變大，並把窗口邊界限制在 800×600 邏輯畫面內。 */
-  private drawScaledWindow(draw: () => void) {
+  private drawScaledWindow(draw: () => void, phoneScale = 1.25) {
     const start = this.ui.markGroup(), rectStart = this.rects.length;
     draw();
     if (!PHONE_LANDSCAPE_WINDOWS.matches) return;
@@ -285,13 +285,13 @@ export class Menus {
     const bounds = added.reduce((a, r) => [
       Math.min(a[0], r[0]), Math.min(a[1], r[1]), Math.max(a[2], r[2]), Math.max(a[3], r[3]),
     ] as [number, number, number, number], [Infinity, Infinity, -Infinity, -Infinity] as [number, number, number, number]);
-    const scale = 1.25, cx = (bounds[0] + bounds[2]) / 2, cy = (bounds[1] + bounds[3]) / 2;
+    const scale = phoneScale, cx = (bounds[0] + bounds[2]) / 2, cy = (bounds[1] + bounds[3]) / 2;
     let dx = cx * (1 - scale), dy = cy * (1 - scale);
     dx += Math.max(0, 4 - (bounds[0] * scale + dx)) - Math.max(0, bounds[2] * scale + dx - 796);
     dy += Math.max(0, 4 - (bounds[1] * scale + dy)) - Math.max(0, bounds[3] * scale + dy - 596);
     this.ui.transformGroup(start, scale, dx, dy);
     // 放大後使用較清晰的半粗體與較細描邊，避免小字被黑色外框糊住。
-    this.ui.clarifyTextGroup(start, 500, 1.25, 1.2);
+    this.ui.clarifyTextGroup(start, 500, scale, 1.2);
     for (let i = rectStart; i < this.rects.length; i++) {
       const r = this.rects[i];
       this.rects[i] = [r[0] * scale + dx, r[1] * scale + dy, r[2] * scale + dx, r[3] * scale + dy];
@@ -309,7 +309,7 @@ export class Menus {
     this.drawScaledWindow(() => this.petWnd.frame(this.rects));
     this.drawScaledWindow(() => album.frame(this.ui, this.rects));
     this.drawScaledWindow(() => this.items.frame(this.rects));
-    if (this.systemOpen && !this.systemAbove) this.drawScaledWindow(() => this.systemWindow());
+    if (this.systemOpen && !this.systemAbove) this.drawScaledWindow(() => this.systemWindow(), this.page === "clone" ? 0.88 : 1.25);
     this.drawScaledWindow(() => this.actions.frame(this.rects));
     this.drawScaledWindow(() => this.family.frame(this.rects, this.host.esc()));
     this.drawScaledWindow(() => this.quests.frame(this.rects, this.host.esc()));
