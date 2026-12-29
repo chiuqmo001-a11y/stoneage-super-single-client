@@ -43,6 +43,7 @@ export class Sound {
   private contextError = "";
   private lastSeNo = -1;
   private bgmLoadStatus = "尚未要求";
+  private outputTestStatus = "未測試";
 
   /** ?debug 用：直接在 iPhone 畫面顯示音訊引擎與最近的素材載入結果。 */
   get debugStatus(): string {
@@ -95,6 +96,32 @@ export class Sound {
     // 解鎖前發生的按鈕／戰鬥音效先排隊，解鎖後補播，避免第一下觸控被丟掉。
     const queued = this.pendingSe.splice(0);
     for (const item of queued) this.se(item.no, item.x);
+  }
+
+  /** ?debug 面板點擊時播放短測試音，直接檢查 AudioContext.destination 輸出。 */
+  async testOutput(): Promise<void> {
+    await this.unlock();
+    const ctx = this.ctx;
+    if (!ctx || ctx.state !== "running" || !this.master) {
+      this.outputTestStatus = `無法測試：ctx=${ctx?.state ?? "未建立"}`;
+      return;
+    }
+    try {
+      const osc = ctx.createOscillator(), gain = ctx.createGain();
+      osc.type = "sine";
+      osc.frequency.value = 660;
+      gain.gain.setValueAtTime(0.0001, ctx.currentTime);
+      gain.gain.exponentialRampToValueAtTime(0.18, ctx.currentTime + 0.025);
+      gain.gain.setValueAtTime(0.18, ctx.currentTime + 0.28);
+      gain.gain.exponentialRampToValueAtTime(0.0001, ctx.currentTime + 0.42);
+      osc.connect(gain).connect(this.master);
+      osc.start();
+      osc.stop(ctx.currentTime + 0.43);
+      this.outputTestStatus = "測試音已送至 destination（660Hz）";
+      osc.onended = () => { osc.disconnect(); gain.disconnect(); };
+    } catch (e) {
+      this.outputTestStatus = `測試失敗：${String(e)}`;
+    }
   }
 
   /** 现在的背景音乐编号（−1 没有）；系统菜单的节奏改的是这一首 */
