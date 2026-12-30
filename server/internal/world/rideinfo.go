@@ -11,7 +11,7 @@ import (
 // 骑宠资质一览（ESC 系统菜单 → 骑宠资质 → /rideinfo）：只看不改的窗口，回答「我现在能骑什么、哪些能取得但还没取得」。
 //   NpcWindow kind "psride"（npc 0，回传只有关窗）：客户端 ridewindow.ts 画成一张表，每行一种可骑的宠物。
 //   判定不在客户端另抄一份：「可骑」就是 mountSprite（PetRide 与宠物窗口 rideable 用的同一个函数）算出骑得上；
-//   证书骑宠的取得条件、纪元门槛读 pseconomy_v2.go 的骑证表 psAllRideCertsV2（交 1 只 1 转 Lv.140 本体，0 点券 0 精华）。
+//   证书骑宠的版本门槛与人物转数条件读 pseconomy_v2.go 的骑证表 psAllRideCertsV2（免费解锁，不消耗宠物）。
 //   这里不改任何骑乘规则：老虎严格按人物色系、雷龙按人物形象一对一、其余都要证书，不做全宠骑乘。
 // 文字格式（每行一栏，栏位用 | 分开，ridewindow.ts 的 parseRide）：
 //
