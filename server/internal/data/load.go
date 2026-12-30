@@ -60,6 +60,7 @@ func Load(dataDir string) (*Game, error) {
 	}
 	// 自製年獸測試蛋：只註冊在測試分支，不修改原始 itemset6.txt。
 	registerYearBeastTestEggs(g)
+	registerSalinthesMechanicalThunderDragon(g)
 	if g.Atoms, err = LoadAtoms(dataDir); err != nil {
 		return nil, fmt.Errorf("读取素材：%w", err)
 	}
@@ -149,5 +150,45 @@ func registerYearBeastTestEggs(g *Game) {
 			Argument: fmt.Sprintf("1|%d", egg.enemyID), UseFunc: "ITEM_MysteriousGift",
 			Image: giftEggImage, Type: ItemOther, Field: 0, Target: 0, MaxPile: 20,
 		}
+	}
+}
+
+
+// registerSalinthesMechanicalThunderDragon 註冊全新機械雷龍與專屬測試蛋。
+// 使用獨立動畫 106194，不借用既有寵物外觀；蛋沿用原版 ITEM_MysteriousGift 取得流程。
+func registerSalinthesMechanicalThunderDragon(g *Game) {
+	if g == nil || g.Items == nil || g.Battle == nil {
+		return
+	}
+	const (
+		tempNo = 990004
+		enemyID = 990004
+		eggID = 990004
+		spriteID = 106194
+	)
+	if g.Battle.Temps[tempNo] != nil || g.Battle.Enemies[enemyID] != nil || g.Items[eggID] != nil {
+		g.Warnings = append(g.Warnings, "薩林帖斯－機械雷龍未註冊：990004 編號已有使用")
+		return
+	}
+	g.Battle.Temps[tempNo] = &EnemyTemp{
+		TempNo: tempNo, Name: "薩林帖斯－機械雷龍",
+		InitNum: 25, LvUpPoint: 4,
+		Base: [4]int{36, 27, 32, 8},
+		Get: 300, ModAI: 1, Slot: 5,
+		Attr: [4]int{10, 10, 30, 50},
+		Skills: [7]int{-1, -1, -1, -1, -1, -1, -1},
+		Image: spriteID, Size: 1,
+	}
+	g.Battle.Enemies[enemyID] = &Enemy{
+		ID: enemyID, TempNo: tempNo, Name: "薩林帖斯－機械雷龍",
+		Tactics: "at:10;1;1|gu:1|es:1",
+		LvMin: 1, LvMax: 1, CreateMax: 1, CreateMin: 1,
+		Exp: -1, Style: 0, PetFlag: 1,
+	}
+	g.Items[eggID] = &ItemDef{
+		ID: eggID, Name: "薩林帖斯－機械雷龍蛋", SecretName: "薩林帖斯－機械雷龍蛋",
+		Memo: "專屬測試蛋：使用後獲得薩林帖斯－機械雷龍。",
+		Argument: "1|990004", UseFunc: "ITEM_MysteriousGift",
+		Image: 24309, Type: ItemOther, Field: 0, Target: 0, MaxPile: 1,
 	}
 }
