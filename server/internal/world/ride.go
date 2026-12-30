@@ -15,14 +15,12 @@ import (
 // 单机版不看宠物转生次数（用户 2026-11-28 定：只要资格符合，转没转的宠都可以骑；原版 RIDETRANS=1 不采用）。
 
 const (
-	RidePetLevel = 200 // 没上过骑乘课程（LearnRide 为 0）时能骑的宠物等级上限：200 等于不限，原版 setup.cf 是 140
+	RidePetLevel = 1 << 30 // 骑乘课程门槛已取消：不再按角色课程等级限制可骑宠物等级
 	RideLevel    = 10  // 宠物最多比人高 10 级（原版 setup.cf RIDELEVEL=10）
 )
 
 func learnRide(e *entity) int {
-	if e.pets.LearnRide > 0 {
-		return e.pets.LearnRide
-	}
+	// 取消骑乘课程门槛：所有角色一开始就能骑乘任意等级的可骑宠物。
 	return RidePetLevel
 }
 
