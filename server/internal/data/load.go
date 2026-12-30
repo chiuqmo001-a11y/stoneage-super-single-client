@@ -58,6 +58,8 @@ func Load(dataDir string) (*Game, error) {
 	if g.Items, err = LoadItems(dataDir); err != nil {
 		return nil, fmt.Errorf("读取道具：%w", err)
 	}
+	// 自製年獸測試蛋：只註冊在測試分支，不修改原始 itemset6.txt。
+	registerYearBeastTestEggs(g)
 	if g.Atoms, err = LoadAtoms(dataDir); err != nil {
 		return nil, fmt.Errorf("读取素材：%w", err)
 	}
