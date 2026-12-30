@@ -241,11 +241,11 @@ export class FieldPanel {
       if (!up || !down) { this.extraLoading = false; return; } // 图还没载到：下一帧再试
       const G: [number, number, number] = [0, 255, 0], R: [number, number, number] = [255, 0, 0];
       this.extra = {
-        status: [composeButton(up[0], ICON_STATUS, G), composeButton(down[0], ICON_STATUS, R)],
-        pets: [composeButton(up[0], ICON_PET, G), composeButton(down[0], ICON_PET, R)],
-        items: [composeButton(up[0], ICON_BAG, G), composeButton(down[0], ICON_BAG, R)],
-        auction: [composeButton(up[0], ICON_AUCTION, G), composeButton(down[0], ICON_AUCTION, R)],
-        album: [composeButton(up[0], ICON_ALBUM, G), composeButton(down[0], ICON_ALBUM, R)],
+        status: [this.scaleButton(composeButton(up[0], ICON_STATUS, G)), this.scaleButton(composeButton(down[0], ICON_STATUS, R))],
+        pets: [this.scaleButton(composeButton(up[0], ICON_PET, G)), this.scaleButton(composeButton(down[0], ICON_PET, R))],
+        items: [this.scaleButton(composeButton(up[0], ICON_BAG, G)), this.scaleButton(composeButton(down[0], ICON_BAG, R))],
+        auction: [this.scaleButton(composeButton(up[0], ICON_AUCTION, G)), this.scaleButton(composeButton(down[0], ICON_AUCTION, R))],
+        album: [this.scaleButton(composeButton(up[0], ICON_ALBUM, G)), this.scaleButton(composeButton(down[0], ICON_ALBUM, R))],
       };
     }).catch(() => { this.extraLoading = false; });
   }
@@ -255,7 +255,7 @@ export class FieldPanel {
     const ui = this.host.ui, [up, down] = pics, w = up.width, h = up.height;
     // 手机触控热区加高，横向不扩张，避免相邻功能钮互相覆盖。
     ui.hitBox(x - 2, y - 7, x + w + 2, y + h + 7, id);
-    const shown = this.scaleButton(ui.mouse.down && ui.hovered(id) ? down : up); 
+    const shown = ui.mouse.down && ui.hovered(id) ? down : up;
     ui.pic(shown, x - Math.round((shown.width - w) / 2), y - Math.round((shown.height - h) / 2));
     return ui.clicked(id);
   }
