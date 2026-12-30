@@ -132,6 +132,13 @@ func registerYearBeastTestEggs(g *Game) {
 		{990002, "自製羊年獸蛋（測試）", "測試道具：使用後獲得羊年獸。", 2072},
 		{990003, "自製鼠年獸蛋（測試）", "測試道具：使用後獲得鼠年獸。", 2827},
 	}
+	// 复用原版飞龙蛋（道具 1482）的真实图示编号；Image 不是道具 ID，不能留为 0。
+	const baseEggItemID = 1482
+	baseEgg := g.Items[baseEggItemID]
+	if baseEgg == nil || baseEgg.Image <= 0 {
+		g.Warnings = append(g.Warnings, "年獸測試蛋未註冊：原版飛龍蛋圖示資料不存在")
+		return
+	}
 	for _, egg := range eggs {
 		if g.Battle.Enemies[egg.enemyID] == nil {
 			g.Warnings = append(g.Warnings, fmt.Sprintf("年獸測試蛋 %d 未註冊：找不到敵人編號 %d", egg.id, egg.enemyID))
@@ -144,7 +151,7 @@ func registerYearBeastTestEggs(g *Game) {
 		g.Items[egg.id] = &ItemDef{
 			ID: egg.id, Name: egg.name, SecretName: egg.name, Memo: egg.memo,
 			Argument: fmt.Sprintf("1|%d", egg.enemyID), UseFunc: "ITEM_MysteriousGift",
-			Image: 0, Type: ItemOther, Field: 0, Target: 0, MaxPile: 20,
+			Image: baseEgg.Image, Type: ItemOther, Field: 0, Target: 0, MaxPile: 20,
 		}
 	}
 }
