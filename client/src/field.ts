@@ -862,8 +862,7 @@ export class Field {
     for (const q of out) {
       q.x = Math.round(cx + (q.x - cx) * CAMERA_ZOOM);
       q.y = Math.round(cy + (q.y - cy) * CAMERA_ZOOM);
-      q.w = Math.round(q.w * CAMERA_ZOOM);
-      q.h = Math.round(q.h * CAMERA_ZOOM);
+      q.scale = CAMERA_ZOOM;
     }
     for (const r of this.actorRects) {
       r[1] = cx + (r[1] - cx) * CAMERA_ZOOM;
