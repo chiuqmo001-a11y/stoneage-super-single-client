@@ -246,8 +246,18 @@ export class FieldPanel {
       b.addEventListener("click", action);
       return b;
     };
-    // 原本 SYSTEM 選單入口也移到畫布外，置於快捷功能展開鍵上方。
-    root.append(makeButton("系統", "開啟原本 SYSTEM 選單", () => this.host.system()));
+    // SYSTEM 使用獨立固定按鈕，不受快捷工具列寬度或展開/收合狀態影響。
+    const systemButton = makeButton("系統", "開啟原本 SYSTEM 選單", () => this.host.system());
+    systemButton.id = "sa-system-shortcut";
+    Object.assign(systemButton.style, {
+      position: "fixed", zIndex: "10000", right: "4px", width: "76px",
+      minWidth: "76px", height: "36px", minHeight: "36px",
+      boxSizing: "border-box", fontSize: "14px",
+      background: "linear-gradient(#665334,#352719)",
+      border: "2px solid #d4b36e", borderRadius: "7px",
+      boxShadow: "0 2px 8px rgba(0,0,0,.75)",
+    } as CSSStyleDeclaration);
+    document.body.append(systemButton);
     const launcher = makeButton("功能", "展開快捷功能", () => {
       this.quickToolbarOpen = !this.quickToolbarOpen;
       this.updateQuickToolbar();
@@ -292,14 +302,17 @@ export class FieldPanel {
     const r = canvas.getBoundingClientRect();
     const outside = Math.max(0, window.innerWidth - r.right);
     const narrow = outside < 145;
-    const width = Math.max(42, Math.min(176, outside - 6));
+    const width = Math.max(76, Math.min(176, outside - 6));
     root.style.width = `${width}px`;
     root.style.right = "4px";
-    root.style.top = `${Math.max(6, Math.min(r.top + 6, window.innerHeight - Math.min(window.innerHeight * .78, 520) - 6))}px`;
+    const top = Math.max(6, Math.min(r.top + 6, window.innerHeight - Math.min(window.innerHeight * .78, 520) - 6));
+    root.style.top = `${top + 42}px`;
+    const systemButton = document.getElementById("sa-system-shortcut") as HTMLButtonElement | null;
+    if (systemButton) systemButton.style.top = `${top}px`;
     const buttons = Array.from(root.querySelectorAll("button")) as HTMLButtonElement[];
-    buttons[1].textContent = this.quickToolbarOpen ? "收合" : "功能";
-    buttons[1].title = this.quickToolbarOpen ? "收合快捷功能" : "展開快捷功能";
-    for (let i = 2; i < buttons.length; i++) {
+    buttons[0].textContent = this.quickToolbarOpen ? "收合" : "功能";
+    buttons[0].title = this.quickToolbarOpen ? "收合快捷功能" : "展開快捷功能";
+    for (let i = 1; i < buttons.length; i++) {
       buttons[i].style.display = this.quickToolbarOpen ? "block" : "none";
       buttons[i].style.minHeight = narrow ? "27px" : "31px";
       buttons[i].style.fontSize = narrow ? "12px" : "13px";
