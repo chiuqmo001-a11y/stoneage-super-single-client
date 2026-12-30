@@ -16,7 +16,7 @@ export const MOVE: [number, number][] = [[-1, 1], [-1, 0], [-1, -1], [0, -1], [1
 export let STEP_MS = 260;     // 自己每走一格的时长；原版 260 ms（服务端最短 200 ms，留出余量），服务端按 rules.walkSpeed 缩放后在 EnterFloor.step 送来
 export function setStepMs(ms: number) { if (ms >= 50 && ms <= 2000) STEP_MS = ms; }
 const VIEW = 15;              // 请求地图的半径
-const CAMERA_ZOOM = 1.22;      // 镜头缩放：以主角为中心放大场景
+const CAMERA_ZOOM = 1.40;      // 镜头缩放：以主角为中心放大场景
 const CG_INVISIBLE = 99;      // 小于等于该值的地块 / 物件编号不绘制（map.cpp drawMap：tile > CG_INVISIBLE 才画；含 20..59 的声音记号、60..79 的事件标记）
 
 // 循环播放的动作（character.cpp：挥手、高兴、生气、悲伤、走动、站立、点头）
