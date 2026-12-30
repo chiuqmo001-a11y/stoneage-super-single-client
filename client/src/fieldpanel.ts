@@ -208,7 +208,30 @@ export class FieldPanel {
   // 状态 / 宠物钮的图（平常、按下）：第一次画时从 26101 / 26102 合成，好了之前不画
   private extra: { status: [HTMLCanvasElement, HTMLCanvasElement]; pets: [HTMLCanvasElement, HTMLCanvasElement]; items: [HTMLCanvasElement, HTMLCanvasElement]; auction: [HTMLCanvasElement, HTMLCanvasElement]; album: [HTMLCanvasElement, HTMLCanvasElement] } | null = null;
   private extraLoading = false;
+  private scaledOriginal: Map<number, HTMLCanvasElement> | null = null;
+  private scaledOriginalLoading = false;
   constructor(host: PanelHost) { this.host = host; }
+
+  private scaleButton(src: HTMLCanvasElement, factor = 1.22): HTMLCanvasElement {
+    const out = document.createElement("canvas");
+    out.width = Math.round(src.width * factor);
+    out.height = Math.round(src.height * factor);
+    const g = out.getContext("2d")!;
+    g.imageSmoothingEnabled = false;
+    g.drawImage(src, 0, 0, out.width, out.height);
+    return out;
+  }
+
+  private loadOriginalButtons() {
+    if (this.scaledOriginalLoading || this.scaledOriginal) return;
+    this.scaledOriginalLoading = true;
+    const ids = [CG.MENU, CG.MENU + 1, CG.PARTY, CG.PARTY + 1, CG.TRADE, CG.TRADE + 1, CG.FAMILY, CG.FAMILY + 1];
+    Promise.all(ids.map((id) => this.host.ui.assets.imageCanvas(id))).then((items) => {
+      if (items.some((v) => !v)) { this.scaledOriginalLoading = false; return; }
+      this.scaledOriginal = new Map(ids.map((id, i) => [id, this.scaleButton(items[i]![0])]));
+      this.scaledOriginalLoading = false;
+    }).catch(() => { this.scaledOriginalLoading = false; });
+  }
 
   private loadExtra() {
     if (this.extraLoading) return;
@@ -232,7 +255,8 @@ export class FieldPanel {
     const ui = this.host.ui, [up, down] = pics, w = up.width, h = up.height;
     // 手机触控热区加高，横向不扩张，避免相邻功能钮互相覆盖。
     ui.hitBox(x - 2, y - 7, x + w + 2, y + h + 7, id);
-    ui.pic(ui.mouse.down && ui.hovered(id) ? down : up, x, y);
+    const shown = this.scaleButton(ui.mouse.down && ui.hovered(id) ? down : up); 
+    ui.pic(shown, x - Math.round((shown.width - w) / 2), y - Math.round((shown.height - h) / 2));
     return ui.clicked(id);
   }
 
@@ -256,13 +280,19 @@ export class FieldPanel {
     const tip = (id: string, text: string) => { if (ui.hovered(id)) ui.bottomLine = text; };
     const btn = (img: number, x: number, y: number, id: string, pressed = img + 1) => {
       const down = ui.mouse.down && ui.hovered(id);
-      // 保留原图尺寸与横向间距，只扩大上下触控范围，避免左上密集按钮互相重叠。
-      const idx = ui.assets.tile(down ? pressed : img);
-      if (idx !== undefined) {
-        const e = ui.assets.image(idx);
-        if (e) ui.hitBox(x - 2, y - 7, x + e.w + 2, y + e.h + 7, id);
+      this.loadOriginalButtons();
+      const shownId = down ? pressed : img;
+      const idx = ui.assets.tile(shownId);
+      const e = idx === undefined ? null : ui.assets.image(idx);
+      const scaled = this.scaledOriginal?.get(shownId);
+      if (e && scaled) {
+        const dx = Math.round((scaled.width - e.w) / 2), dy = Math.round((scaled.height - e.h) / 2);
+        ui.hitBox(x + e.ox - dx - 2, y + e.oy - dy - 7, x + e.ox - dx + scaled.width + 2, y + e.oy - dy + scaled.height + 7, id);
+        ui.pic(scaled, x + e.ox - dx, y + e.oy - dy);
+      } else if (e) {
+        ui.hitBox(x + e.ox - 2, y + e.oy - 7, x + e.ox + e.w + 2, y + e.oy + e.h + 7, id);
+        ui.image(shownId, x, y);
       }
-      ui.image(down ? pressed : img, x, y);
       return ui.clicked(id);
     };
     if (btn(CG.MENU, 52, 28, "fp-menu")) this.toggleEtc(); // 原版：MENU 钮打开游戏设定
