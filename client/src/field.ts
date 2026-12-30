@@ -860,8 +860,8 @@ export class Field {
     });
     // 只縮放場景圖層；畫布、固定 UI、功能鍵與外掛位置維持原樣。
     for (const q of out) {
-      q.x = Math.round(cx + (q.x - cx) * CAMERA_ZOOM);
-      q.y = Math.round(cy + (q.y - cy) * CAMERA_ZOOM);
+      q.x = cx + (q.x - cx) * CAMERA_ZOOM;
+      q.y = cy + (q.y - cy) * CAMERA_ZOOM;
       q.scale = CAMERA_ZOOM;
     }
     for (const r of this.actorRects) {
@@ -886,6 +886,6 @@ export class Field {
     const e = this.assets.image(id);
     if (!e || e.page < 0) return null;
     const tex = this.assets.page(e.set, e.page);
-    return tex && { tex, x: Math.round(x + e.ox), y: Math.round(y + e.oy), u: e.x, v: e.y, w: e.w, h: e.h };
+    return tex && { tex, x: x + e.ox, y: y + e.oy, u: e.x, v: e.y, w: e.w, h: e.h };
   }
 }
