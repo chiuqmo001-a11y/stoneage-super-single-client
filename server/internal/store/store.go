@@ -390,7 +390,7 @@ func (s *sqliteStore) DeleteCharacter(ctx context.Context, accountID, charID int
 }
 
 func (s *sqliteStore) GetCharacter(ctx context.Context, accountID, charID int64) (Character, error) {
-	c, err := scanChar(s.db.QueryRowContext(ctx, s.bindSQL(`SELECT `)+charCols+` FROM characters WHERE id = ? AND account_id = ? AND deleted = 0`, charID, accountID))
+	c, err := scanChar(s.db.QueryRowContext(ctx, s.bindSQL(`SELECT `+charCols+` FROM characters WHERE id = ? AND account_id = ? AND deleted = 0`), charID, accountID))
 	if errors.Is(err, sql.ErrNoRows) {
 		return Character{}, ErrNotFound
 	}
