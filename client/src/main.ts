@@ -830,7 +830,6 @@ class FieldScreen implements Screen {
   private input: InputBox | null = null;
   private channel: "near" | "party" | "family" | "world" | "allserv" = "near";
   private talkTarget: number | null = null;
-  private pickupTarget: number | null = null; // 點選地上物後顯示拾取按鈕
   private moveMode = false; // 原版 MOUSE_CURSOR_MODE_MOVE
   private moveTick = 0;
   private turnAt = 0;
@@ -1103,14 +1102,12 @@ class FieldScreen implements Screen {
         (a.kind === "item" || a.kind === "gold" || a.kind === "pet") && a.x === grid[0] && a.y === grid[1])
         ?? f.actorAt(mouse.x, mouse.y);
       if (npc && (npc.kind === "item" || npc.kind === "gold" || npc.kind === "pet")) {
-        // 點選地上道具／石幣／寵物：先選取物件，顯示「拾取」按鈕，不直接移動或撿取
-        const near = f.self && Math.max(Math.abs(npc.x - f.self.x), Math.abs(npc.y - f.self.y)) <= 1;
-        if (near) { this.pickupTarget = npc.id; this.talkTarget = null; f.target = null; }
-        else { this.pickupTarget = null; this.talkTarget = null; f.target = grid; }
+        // 地上物旁邊有獨立的拾取按鈕；點物件本身不再誤觸移動。
+        this.talkTarget = null;
       } else if (npc && npc.kind === "npc") {
-        this.pickupTarget = null; this.talkTarget = npc.id; f.target = [npc.x, npc.y];
+        this.talkTarget = npc.id; f.target = [npc.x, npc.y];
       } else {
-        this.pickupTarget = null; this.talkTarget = null; f.target = grid;
+        this.talkTarget = null; f.target = grid;
       }
       f.solid = true; // 玩家自己點的：NPC 站着的格子走不上去（field.ts solid）
     }
@@ -1240,26 +1237,24 @@ class FieldScreen implements Screen {
     this.menus.systemAbove = modal !== null; // NPC 窗口开着：ESC 菜单留到 drawModal 之后再画（盖在 NPC 窗口上面）
     this.menus.frame();
     this.panel.frame(this.menus.rects);
-    // 點選地上物後，在畫面下方顯示明確的拾取按鈕；桌面右鍵拾取仍保留原操作
-    if (this.pickupTarget !== null) {
-      const target = f.actors.get(this.pickupTarget);
-      const s = f.self;
-      const valid = target && (target.kind === "item" || target.kind === "gold" || target.kind === "pet")
-        && s && Math.max(Math.abs(target.x - s.x), Math.abs(target.y - s.y)) <= 1
-        && !s.moving(now) && !battle && !modal && !this.menus.windowOpen() && !this.panel.etcOpen && !this.chatWnd;
-      if (!target || !valid) {
-        if (!target || !s || Math.max(Math.abs(target.x - s.x), Math.abs(target.y - s.y)) > 1) this.pickupTarget = null;
-      } else {
-        // 放大手機觸控範圍，並用高對比底色固定顯示，不再只是小字。
-        ui.box(250, 478, 550, 558, "rgba(20,35,18,0.94)", true);
-        ui.box(250, 478, 550, 558, "#ffe36b", false);
-        ui.hitBox(250, 478, 550, 558, "ground-pickup");
-        ui.text(400 - measure("▼ 拾取地上物品", 24) / 2, 494, "▼ 拾取地上物品", FONT.YELLOW, undefined, 24);
-        if (ui.clicked("ground-pickup")) {
-          const d = target.x === s.x && target.y === s.y ? -1 : dirTo(target.x - s.x, target.y - s.y);
+    // 每個可拾取的地上道具／石幣／寵物，在物件旁邊直接顯示專屬拾取按鈕。
+    const pickupSelf = f.self;
+    if (pickupSelf && !pickupSelf.moving(now) && !battle && !modal && !this.menus.windowOpen() && !this.panel.etcOpen && !this.chatWnd) {
+      for (const a of f.actors.values()) {
+        if (a.kind !== "item" && a.kind !== "gold" && a.kind !== "pet") continue;
+        if (Math.max(Math.abs(a.x - pickupSelf.x), Math.abs(a.y - pickupSelf.y)) > 1) continue;
+        const [px, py] = f.gridToScreen(a.x, a.y, now, 400, 324);
+        const bx = Math.max(8, Math.min(690, px + 24));
+        const by = Math.max(82, Math.min(510, py - 8));
+        const id = `ground-pickup-${a.id}`;
+        ui.box(bx, by, bx + 102, by + 34, "rgba(20,35,18,0.96)", true);
+        ui.box(bx, by, bx + 102, by + 34, "#ffe36b", false);
+        ui.hitBox(bx, by, bx + 102, by + 34, id);
+        ui.text(bx + 10, by + 8, "拾取", FONT.YELLOW, undefined, 20);
+        if (ui.clicked(id)) {
+          const d = a.x === pickupSelf.x && a.y === pickupSelf.y ? -1 : dirTo(a.x - pickupSelf.x, a.y - pickupSelf.y);
           app.net?.send({ t: "PickUp", dir: d });
           this.turnAt = now;
-          this.pickupTarget = null;
         }
       }
     }
