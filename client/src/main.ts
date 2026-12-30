@@ -1322,8 +1322,14 @@ function runFrame(now: number) {
     screen.frame(now);
     if (battle?.quick) battle.quickFrame(now); // 快速战斗：画面还是地图，战斗在背后一口气打完
   } catch (e) {
-
-    console.error(e); // 一帧出错不能让整个渲染循环停掉
+    // 场景更新异常原本只写入控制台；同步显示在画布外，便于手机端直接回报。
+    const message = e instanceof Error ? `${e.name}: ${e.message}` : String(e);
+    showRuntimeFault("場景更新錯誤：\\n" + message);
+    const at = performance.now();
+    if (at - lastFrameErrorLogAt > 5000) {
+      lastFrameErrorLogAt = at;
+      console.error("[SA screen.frame] 场景更新失败", e);
+    }
   }
   drawModal();
   // ESC 系统菜单盖在 NPC 窗口上面：modal 画完之后才画系统窗口（战斗中走 battleSystemFrame 那条）
