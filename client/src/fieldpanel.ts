@@ -281,6 +281,53 @@ export class FieldPanel {
       ui.box(738, 88, 796, 119, "#c8a060", false);
       if (ui.textButton(747, 96, "系統", FONT.YELLOW, "fp-system-open")) this.host.system();
     }
+    // 將原本散落在左右上方的小圖示，集中成 SYSTEM 下方的手機快捷按鈕。
+    // 每個快捷鍵直接呼叫原本功能，原始頂部圖示與功能仍保留。
+    {
+      const ui = this.host.ui, h = this.host;
+      const x0 = 660, y0 = 124, bw = 66, bh = 25, gapX = 5, gapY = 4;
+      const rows = 7;
+      ui.box(x0 - 4, y0 - 4, 798, y0 + rows * (bh + gapY) - gapY + 4, "rgba(18, 25, 20, 0.82)", true);
+      ui.box(x0 - 4, y0 - 4, 798, y0 + rows * (bh + gapY) - gapY + 4, "#c8a060", false);
+      const quick = (label: string, id: string, index: number, action: () => void, hint: string) => {
+        const col = index % 2, row = Math.floor(index / 2);
+        const x = x0 + col * (bw + gapX), y = y0 + row * (bh + gapY);
+        const over = ui.hitBox(x, y, x + bw, y + bh, id);
+        ui.box(x, y, x + bw, y + bh, over ? "rgba(115, 91, 45, 0.95)" : "rgba(43, 51, 42, 0.94)", true);
+        ui.box(x, y, x + bw, y + bh, "#b99a62", false);
+        ui.text(x + bw / 2, y + 5, label, FONT.YELLOW, undefined);
+        if (over) ui.bottomLine = hint;
+        if (ui.clicked(id)) action();
+      };
+      quick("設定", "fp-quick-menu", 0, () => this.toggleEtc(), "遊戲設定：組隊、決鬥、頻道與交易。");
+      quick("組隊", "fp-quick-party", 1, () => {
+        if (noPartyFloor(h.floor())) return;
+        if (h.inParty()) { if (this.canSend()) h.party(false); }
+        else {
+          const f = h.front();
+          if (f && !f.battle) { if (this.canSend()) h.party(true); }
+          else h.openClone();
+        }
+      }, "加入或離開隊伍；面前無人時可開啟分身建隊。");
+      quick("交易", "fp-quick-trade", 2, () => {
+        if (!h.walking() && !h.inParty() && h.front() && this.canSend()) h.trade();
+      }, "與面前玩家交易。");
+      quick("家族", "fp-quick-family", 3, () => h.family(), "開啟家族功能。");
+      quick("狀態", "fp-quick-status", 4, () => h.menuWindow("status").toggle(), "人物狀態與能力值。");
+      quick("寵物", "fp-quick-pets", 5, () => h.menuWindow("pets").toggle(), "寵物狀態與技能。");
+      quick("道具", "fp-quick-items", 6, () => h.menuWindow("items").toggle(), "背包與裝備。");
+      quick("拍賣", "fp-quick-auction", 7, () => { if (this.canSend()) h.auction(); }, "開啟拍賣行。");
+      quick("相簿", "fp-quick-album", 8, () => h.menuWindow("album").toggle(), "寵物相簿。");
+      quick("參戰", "fp-quick-join", 9, () => {
+        const f = h.floor(), blocked = [1008, 1021, 3008, 3021, 10919, 10920, 20711, 20712, 10204].includes(f);
+        if (!blocked && (!h.inParty() || h.isLeader()) && h.front()?.battle && this.canSend()) h.joinBattle();
+      }, "加入面前玩家的戰鬥。");
+      quick("決鬥", "fp-quick-duel", 10, () => {
+        if ((!h.inParty() || h.isLeader()) && h.front() && this.canSend()) h.duel();
+      }, "向面前玩家發起決鬥。");
+      quick("任務", "fp-quick-help", 11, () => h.quests(), "開啟任務查詢。");
+      quick("動作", "fp-quick-act", 12, () => h.actions(), "開啟人物動作。");
+    }
     if (this.host.hidden() || this.etcOpen) return;
     const ui = this.host.ui, h = this.host;
     // 原版画在 (148, 27)，但这套资源的 28553 锚点偏了 17 像素（左边出画面、底图上的字和钮错开），右移对齐
