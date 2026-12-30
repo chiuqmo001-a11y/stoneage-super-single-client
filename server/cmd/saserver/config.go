@@ -21,7 +21,8 @@ type Config struct {
 	Warnings []string    `yaml:"-"`       // 读设定时发现的问题（写错层级、不认得的项目），开机时记进日志
 	Addr     string      `yaml:"addr"`    // 监听地址
 	Data     string      `yaml:"data"`    // 原版 gmsv 数据（含 map/ 与 npc/）
-	DB       string      `yaml:"db"`      // SQLite 数据库文件
+	DB       string      `yaml:"db"`
+	DatabaseURL string  `yaml:"-"`      // Neon PostgreSQL 连接字串
 	Assets   string      `yaml:"assets"`  // 导出的网页资源（tools/asset-export 生成）
 	Client   string      `yaml:"client"`  // 客户端页面（含 index.html 与 dist/）
 	Origins  []string    `yaml:"origins"` // 额外允许的页面来源（默认只允许同源）
@@ -189,6 +190,20 @@ func loadConfig() (Config, string, error) {
 		if err := checkKeys(b, p, &cfg); err != nil {
 			return cfg, path, err
 		}
+	}
+	// Render 的公開 HTTP 入口必須監聽 0.0.0.0，並使用平台提供的 PORT。
+	if port := strings.TrimSpace(os.Getenv("PORT")); port != "" {
+		cfg.Addr = "0.0.0.0:" + port
+	}
+	// SQLite 必須寫在 Render Persistent Disk 的掛載目錄內。
+	if db := strings.TrimSpace(os.Getenv("DATABASE_PATH")); db != "" {
+		cfg.DB = db
+	}
+	cfg.DatabaseURL = strings.TrimSpace(os.Getenv("DATABASE_URL"))
+	// Render Free 的本機檔案系統不是持久儲存；有平台 PORT 卻沒有外部資料庫時，
+	// 必須拒絕啟動，避免玩家資料被寫進重啟後會消失的 SQLite 檔案。
+	if strings.TrimSpace(os.Getenv("PORT")) != "" && cfg.DatabaseURL == "" {
+		return cfg, path, errors.New("Render 部署必須設定 DATABASE_URL（Neon PostgreSQL），避免玩家資料寫入暫存檔案系統")
 	}
 	base := filepath.Dir(path)
 	for _, p := range []*string{&cfg.Data, &cfg.DB, &cfg.Assets, &cfg.Client, &cfg.TLSCert, &cfg.TLSKey} {
