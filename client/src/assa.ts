@@ -485,7 +485,7 @@ export class AssaPanel {
   private turn = 0;
   private activeActorSlot = -1;
   private activeAction = "";
-  private panelZoom = 1.2;
+  private panelZoom = 1.0;
   private quickFirstMs = BOT_DEFAULTS.quickFirstMs;
   private quickAttackMs = BOT_DEFAULTS.quickAttackMs;
   private quickMinMs = BOT_DEFAULTS.quickMinMs;
@@ -843,8 +843,9 @@ export class AssaPanel {
     hdrBtns.style.display = "flex";
     hdrBtns.style.gap = "5px";
     try {
-      const z = parseFloat(localStorage.getItem("sa.assa.zoom") ?? "1.2");
-      if (z >= 0.95 && z <= 1.55) this.panelZoom = z;
+      const z = 1.0; // 還原外掛與圖示的標準尺寸，不沿用舊版放大設定
+      this.panelZoom = z;
+      try { localStorage.setItem("sa.assa.zoom", "1"); } catch { /* ignore */ }
     } catch { /* ignore */ }
     const zoomSteps = [1.0, 1.2, 1.35, 1.5];
     const zoomBtn = document.createElement("button");
@@ -868,7 +869,7 @@ export class AssaPanel {
         this.root.style.height = `${availH}px`;
         this.root.style.maxHeight = `${availH}px`;
       }
-      document.body.style.setProperty("--assa-reserve", `${Math.round(Math.min(430, (window.innerWidth - 20) / z) * z + 20)}px`);
+      document.body.style.removeProperty("--assa-reserve");
       zoomBtn.textContent = `${Math.round(z * 100)}%`;
       try { localStorage.setItem("sa.assa.zoom", String(z)); } catch { /* ignore */ }
     };
