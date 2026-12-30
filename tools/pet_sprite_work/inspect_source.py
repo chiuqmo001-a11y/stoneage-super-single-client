@@ -28,7 +28,7 @@ for action in sorted(stand, key=lambda a: a.get("dir", 0)):
         continue
     image_id = int(frames[0][0])
     meta = image_meta(image_id)
-    set_id, page, x, y, w, h, ox, oy = meta
+    set_id, page, x, y, w, h, ox, oy, *extra = meta
     page_path = root / "assets/pages" / ("i8" if set_id == 0 else "rgba") / f"{page:05d}.webp"
     atlas = Image.open(page_path).convert("RGBA")
     crop = atlas.crop((x, y, x + w, y + h))
@@ -50,7 +50,7 @@ for action in sorted(stand, key=lambda a: a.get("dir", 0)):
         "direction": action.get("dir"), "action": "stand", "type": 3,
         "image_id": image_id, "page_set": "i8" if set_id == 0 else "rgba",
         "page": page, "atlas_rect": [x, y, w, h],
-        "offset": [ox, oy], "canvas_size": [w, h],
+        "offset": [ox, oy], "canvas_size": [w, h], "source_extra": extra,
         "file": name, "ticks": action.get("ticks", 0)
     })
 
