@@ -190,6 +190,16 @@ func loadConfig() (Config, string, error) {
 			return cfg, path, err
 		}
 	}
+	// SA_GMS 可在 Render 等托管环境的环境变量中设定，优先级高于 YAML；账号名不必提交到 Git。
+	if names := strings.TrimSpace(os.Getenv("SA_GMS")); names != "" {
+		cfg.GMs = nil
+		for _, name := range strings.Split(names, ",") {
+			if name = strings.TrimSpace(name); name != "" {
+				cfg.GMs = append(cfg.GMs, name)
+			}
+		}
+	}
+
 	base := filepath.Dir(path)
 	for _, p := range []*string{&cfg.Data, &cfg.DB, &cfg.Assets, &cfg.Client, &cfg.TLSCert, &cfg.TLSKey} {
 		if *p != "" && !filepath.IsAbs(*p) {
