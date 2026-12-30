@@ -1280,8 +1280,14 @@ let hudText = "";
 let lastRafAt = 0; // 浏览器上一次按画面刷新叫到 frame 的时刻（performance.now）：后台保活看它判断画面刷新是不是停了
 function frame(now: number) {
   lastRafAt = performance.now();
-  runFrame(now);
-  requestAnimationFrame(frame);
+  try {
+    runFrame(now);
+  } catch (e) {
+    // runFrame 的绘图/音效/资源回收等外围步骤也可能抛错；不能因此停止整个 RAF 循环。
+    console.error("[SA frame] 单帧更新失败，下一帧继续", e);
+  } finally {
+    requestAnimationFrame(frame);
+  }
 }
 function runFrame(now: number) {
   const workAt = performance.now();
@@ -1349,7 +1355,12 @@ function startKeepAlive() {
   const onTick = () => {
     if (performance.now() - lastRafAt < KEEPALIVE_STALL_MS) return; // 画面刷新还在跑：不插手
     keepAliveFrames++;
-    runFrame(performance.now()); // 停了：每个节拍推一帧（一秒十帧，够走路、战斗决策与脚本用）
+    try {
+      runFrame(performance.now()); // 停了：每个节拍推一帧（一秒十帧，够走路、战斗决策与脚本用）
+    } catch (e) {
+      // Worker 回呼中的单帧错误不能中断后续保活节拍。
+      console.error("[SA keepalive] 单帧更新失败", e);
+    }
   };
   bgSetInterval(onTick, KEEPALIVE_TICK_MS);
   (window as unknown as Record<string, unknown>).__saKeepAlive = () => ({ frames: keepAliveFrames, rafAgoMs: Math.round(performance.now() - lastRafAt), hidden: document.hidden, worker: bgWorkerActive() });
