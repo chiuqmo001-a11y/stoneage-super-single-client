@@ -184,10 +184,6 @@ func (w *World) dismount(e *entity) {
 // learnRideItem 是 ITEM_useLearnRideCode：道具参数 "RIDE_PETn|宠物名[|转生次数]"，把证书第 n 位打开（n 每 32 个换下一组），
 // 转生次数不够不能学；学会后道具消失。
 func (w *World) learnRideItem(e *entity, slot int, def *data.ItemDef) {
-	if w.PrivateServer { // 单机骑证铁律：除出生自带的老虎、雷龙，一律交 1 只 1 转 Lv140 本体换证（pseconomy_v2.go 骑证表），骑乘书不能直接学
-		w.sysMsg(e, "这本骑乘书在这里用不上。想骑这种骑宠，请到 24H 大厅中级点券商城办骑乘证（交 1 只 1 转 Lv140 的本体）。", colorYellow)
-		return
-	}
 	f := strings.Split(def.Argument, "|")
 	code, ok := strings.CutPrefix(f[0], "RIDE_PET")
 	n := data.Atoi(code)
