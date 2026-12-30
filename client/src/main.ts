@@ -1263,6 +1263,7 @@ class FieldScreen implements Screen {
     broadcast: () => familyStatus?.channel === 5,
     actions: () => this.menus.actions.toggle(),
     quests: () => this.menus.toggleQuests(),
+    system: () => this.menus.toggleSystem(),
     menuWindow: (kind) => {
       const m = this.menus;
       if (kind === "status") return { open: m.statusOpen, toggle: () => m.toggleStatus() };
