@@ -830,6 +830,7 @@ class FieldScreen implements Screen {
   private input: InputBox | null = null;
   private channel: "near" | "party" | "family" | "world" | "allserv" = "near";
   private talkTarget: number | null = null;
+  private pickupTarget: number | null = null; // 點選地上物後顯示拾取按鈕
   private moveMode = false; // 原版 MOUSE_CURSOR_MODE_MOVE
   private moveTick = 0;
   private turnAt = 0;
@@ -1098,9 +1099,17 @@ class FieldScreen implements Screen {
       // 单击：点到 NPC（或地上的宠物）就走过去说话，点地面就走到那一格（两次点击至少间隔 250ms，MOVE_CLICK_WAIT_TIME）
       this.moveTick = now;
       const npc = f.actorAt(mouse.x, mouse.y);
-      if (npc && (npc.kind === "npc" || npc.kind === "pet")) { this.talkTarget = npc.id; f.target = [npc.x, npc.y]; } // 地上的宠物也能点来说话（PET_Talkfunc）
-      else { this.talkTarget = null; f.target = grid; }
-      f.solid = true; // 玩家自己点的：NPC 站着的格子走不上去（field.ts solid）
+      if (npc && (npc.kind === "item" || npc.kind === "gold" || npc.kind === "pet")) {
+        // 點選地上道具／石幣／寵物：先選取物件，顯示「拾取」按鈕，不直接移動或撿取
+        const near = f.self && Math.max(Math.abs(npc.x - f.self.x), Math.abs(npc.y - f.self.y)) <= 1;
+        if (near) { this.pickupTarget = npc.id; this.talkTarget = null; f.target = null; }
+        else { this.pickupTarget = null; this.talkTarget = null; f.target = grid; }
+      } else if (npc && npc.kind === "npc") {
+        this.pickupTarget = null; this.talkTarget = npc.id; f.target = [npc.x, npc.y];
+      } else {
+        this.pickupTarget = null; this.talkTarget = null; f.target = grid;
+      }
+      f.solid = true; // 玩家自己點的：NPC 站着的格子走不上去（field.ts solid）
     }
     // 画面最下面的状态行（原版 ShowBottomLineString，y = 580）：平常显示自己，按转生次数着色；滑鼠停在别的东西上就改显示那个东西。
     // 写法（2026-11-28 用户定）：「家族」名字 贰转 125级 骑宠名——不写血和气，也不写骑宠的等级（ui.ts statusLineText）
@@ -1228,6 +1237,22 @@ class FieldScreen implements Screen {
     this.menus.systemAbove = modal !== null; // NPC 窗口开着：ESC 菜单留到 drawModal 之后再画（盖在 NPC 窗口上面）
     this.menus.frame();
     this.panel.frame(this.menus.rects);
+    // 點選地上物後，在畫面下方顯示明確的拾取按鈕；桌面右鍵拾取仍保留原操作
+    if (this.pickupTarget !== null) {
+      const target = f.actors.get(this.pickupTarget);
+      const s = f.self;
+      const valid = target && (target.kind === "item" || target.kind === "gold" || target.kind === "pet")
+        && s && Math.max(Math.abs(target.x - s.x), Math.abs(target.y - s.y)) <= 1
+        && !s.moving(now) && !battle && !modal && !this.menus.windowOpen() && !this.panel.etcOpen && !this.chatWnd;
+      if (!target || !valid) {
+        if (!target || !s || Math.max(Math.abs(target.x - s.x), Math.abs(target.y - s.y)) > 1) this.pickupTarget = null;
+      } else if (ui.textButton(365, 510, "【拾取】", FONT.YELLOW, "ground-pickup")) {
+        const d = target.x === s.x && target.y === s.y ? -1 : dirTo(target.x - s.x, target.y - s.y);
+        app.net?.send({ t: "PickUp", dir: d });
+        this.turnAt = now;
+        this.pickupTarget = null;
+      }
+    }
     if (this.chatWnd) this.chatWindow();
     if (keyPressed.has("Ctrl+q") && !modal && !this.input) this.panel.toggleEtc(); // JOY_CTRL_Q：游戏设定
   }
