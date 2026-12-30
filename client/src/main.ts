@@ -36,6 +36,22 @@ const canvas = document.getElementById("view") as HTMLCanvasElement;
 const overlay = document.getElementById("overlay") as HTMLCanvasElement;
 const ctx2d = overlay.getContext("2d")!;
 const renderer = new Renderer(canvas);
+
+// 畫布外部的故障提示：即使 WebGL 畫布停止繪製，也能看見錯誤原因。
+const runtimeFault = document.createElement("div");
+runtimeFault.id = "sa-runtime-fault";
+runtimeFault.style.cssText = "display:none;position:fixed;left:8px;right:8px;top:8px;z-index:2147483647;padding:10px 12px;background:#7f1d1d;color:#fff;font:14px/1.45 system-ui,sans-serif;white-space:pre-wrap;overflow-wrap:anywhere;border:1px solid #fecaca;border-radius:8px;pointer-events:auto";
+document.body.appendChild(runtimeFault);
+function showRuntimeFault(message: string) {
+  runtimeFault.textContent = message;
+  runtimeFault.style.display = "block";
+}
+canvas.addEventListener("webglcontextlost", () => {
+  showRuntimeFault("遊戲 WebGL 畫面上下文已遺失。此版本沒有完整重建 GPU 紋理的流程，請重新載入頁面；此提示用來確認是否為 GPU/畫布層故障。");
+});
+canvas.addEventListener("webglcontextrestored", () => {
+  showRuntimeFault("WebGL 上下文已恢復，但遊戲紋理與緩衝尚未重建。請重新載入頁面。");
+});
 const assets = new Assets(ASSETS, renderer);
 const audio = new Sound(ASSETS, () => settings); // 声音（audio.ts）
 setSfx((no, x) => audio.se(no, x));
@@ -1277,14 +1293,20 @@ const DEBUG = params.has("debug");
 const hud = document.getElementById("hud"); // ?debug 的效能数据（index.html #hud，平常是空的、不显示）
 let hudText = "";
 
-let lastRafAt = 0; // 浏览器上一次按画面刷新叫到 frame 的时刻（performance.now）：后台保活看它判断画面刷新是不是停了
+let lastFrameErrorLogAt = 0;\nlet lastRafAt = 0; // 浏览器上一次按画面刷新叫到 frame 的时刻（performance.now）：后台保活看它判断画面刷新是不是停了
 function frame(now: number) {
   lastRafAt = performance.now();
   try {
     runFrame(now);
   } catch (e) {
-    // runFrame 的绘图/音效/资源回收等外围步骤也可能抛错；不能因此停止整个 RAF 循环。
-    console.error("[SA frame] 单帧更新失败，下一帧继续", e);
+    // runFrame 的外围步骤失败时，把错误显示在画布外；控制台日志节流，避免每帧刷屏。
+    const message = e instanceof Error ? `${e.name}: ${e.message}` : String(e);
+    showRuntimeFault("遊戲更新發生錯誤（動畫循環仍會繼續）：\\n" + message);
+    const at = performance.now();
+    if (at - lastFrameErrorLogAt > 5000) {
+      lastFrameErrorLogAt = at;
+      console.error("[SA frame] 单帧更新失败，下一帧继续", e);
+    }
   } finally {
     requestAnimationFrame(frame);
   }
