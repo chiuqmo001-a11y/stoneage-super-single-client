@@ -400,10 +400,12 @@ func (w *World) pickOne(e *entity, o *entity) bool {
 		w.saveProgress(e)
 	case "pet":
 		p := g.pet
-		if g.follow { // 溜着的宠物：等级差、主人照常检查，栏位满了由 CHAR_pickupFollowPet 说
+		if g.follow { // 溜宠仍只能由原主人拾回
 			switch {
 			case p.Level-e.char.Level > 20 && e.char.Trans <= 0:
 				w.sysMsg(e, "无法照顾该宠物。", colorWhite)
+			case g.owner != e.char.ID:
+				w.sysMsg(e, "无法拾获该宠物。", colorWhite)
 			default:
 				w.pickupFollowPet(e, o)
 			}
