@@ -1987,43 +1987,12 @@ export class AssaPanel {
 
   /** 把这一层还缺资料的块（64×64）排进队列；每次画图时放出几个（别一次几百个请求） */
   private pumpMapLoad(m: AssaFloorMap) {
+    // 地圖檢視器不再自動索取整層資料。整層 MapReq 會在大型樓層造成大量回包、
+    // Uint8Array 掃描與重繪；只顯示遊戲本來已載入的格子，避免拖垮主畫面。
     const L = this.mapLoad;
-    const now = Date.now();
     if (L.floor !== m.floor) {
-      L.floor = m.floor; L.queue = []; L.rounds = 0; L.total = 0; L.rescanAt = 0;
-      L.scanAt = 0; L.scanQueue = [];
-    }
-    // 不在打开地图页时一次扫完整层：每 0.5 秒最多检查 4 个 64×64 区块，
-    // 避免大地图在 iPhone 主线程同步遍历数百万格而冻结整个画面。
-    const cols = Math.ceil(m.w / 64), rows = Math.ceil(m.h / 64), chunkCount = cols * rows;
-    if (L.rounds === 0) { L.queue = []; L.scanQueue = []; L.scanAt = 0; L.total = 0; L.rounds = 1; L.rescanAt = 0; }
-    if (L.scanAt >= 0) {
-      for (let n = 0; n < 4 && L.scanAt < chunkCount; n++, L.scanAt++) {
-        const bx = (L.scanAt % cols) * 64, by = Math.floor(L.scanAt / cols) * 64;
-        const ex = Math.min(m.w, bx + 64), ey = Math.min(m.h, by + 64);
-        let miss = false;
-        for (let y = by; y < ey && !miss; y++) {
-          const start = y * m.w + bx;
-          for (let x = 0; x < ex - bx; x++) if (!m.walk[start + x]) { miss = true; break; }
-        }
-        if (miss) L.scanQueue.push([bx, by, ex, ey]);
-      }
-      if (L.scanAt >= chunkCount) {
-        L.queue = L.scanQueue; L.total += L.queue.length;
-        L.scanQueue = []; L.scanAt = -1;
-      }
-    }
-    // 每半秒最多发 2 个区块请求，避免短时间大量 MapData 回包占满主线程。
-    for (let i = 0; i < 2 && L.queue.length; i++) {
-      const [x1, y1, x2, y2] = L.queue.shift()!;
-      this.host.mapReq?.(m.floor, x1, y1, x2, y2);
-    }
-    // 队列放完 3 秒后分批复查缺块，最多补查 3 轮。
-    if (!L.queue.length && L.scanAt < 0 && L.rounds < 4) {
-      if (!L.rescanAt) L.rescanAt = now + 3000;
-      else if (now >= L.rescanAt) {
-        L.scanAt = 0; L.scanQueue = []; L.rescanAt = 0; L.rounds++;
-      }
+      L.floor = m.floor; L.queue = []; L.scanQueue = [];
+      L.scanAt = -1; L.rounds = 4; L.total = 0; L.rescanAt = 0;
     }
   }
 
@@ -2087,20 +2056,25 @@ export class AssaPanel {
       if (c === undefined) { c = tc?.(n) ?? null; cache.set(n, c); }
       return c;
     };
-    // 分批绘制，每批最多 8192 格后让出主线程；地图资料量大时不会一次占住整个 iPhone 画面。
+    // 地圖預覽採樣繪製：最多約 36,000 格，分批讓出主執行緒。
+    // 不再逐格掃描超大型樓層，避免地圖頁凍結整個 iPhone。
     let index = 0;
     const total = m.w * m.h;
+    const stride = Math.max(1, Math.ceil(total / 36000));
     const drawChunk = () => {
-      if (this.mapBase.cv !== cv) return; // 新地图/新版本已取代这张底图，停止旧任务
-      const end = Math.min(total, index + 8192);
-      for (; index < end; index++) {
-        const x = index % m.w, y = Math.floor(index / m.w), wk = m.walk[index];
+      if (this.mapBase.cv !== cv) return;
+      let drawn = 0;
+      while (index < total && drawn < 1800) {
+        const i = index;
+        index += stride;
+        drawn++;
+        const x = i % m.w, y = Math.floor(i / m.w), wk = m.walk[i];
         if (!wk) continue;
         let r0: number, g0: number, b0: number;
         if (wk === 3) { r0 = 56; g0 = 242; b0 = 255; }
         else {
-          const o = m.objs[index];
-          const c = (o > 99 ? colorOf(o) : null) ?? colorOf(m.tiles[index]);
+          const o = m.objs[i];
+          const c = (o > 99 ? colorOf(o) : null) ?? colorOf(m.tiles[i]);
           const walkable = wk === 2;
           [r0, g0, b0] = c ?? (walkable ? [176, 156, 112] : [70, 62, 50]);
           if (!walkable) { r0 *= 0.55; g0 *= 0.55; b0 *= 0.55; }
@@ -2113,7 +2087,7 @@ export class AssaPanel {
       }
       if (index < total) setTimeout(drawChunk, 0);
     };
-    setTimeout(drawChunk, 0); // 等 mapBase.cv 指向这张画布后再开始，避免旧任务误判为过期
+    setTimeout(drawChunk, 0);
     return cv;
   }
 
