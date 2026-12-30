@@ -1098,7 +1098,11 @@ class FieldScreen implements Screen {
     } else if (mouse.clicked && grid && now - this.moveTick >= 250) {
       // 单击：点到 NPC（或地上的宠物）就走过去说话，点地面就走到那一格（两次点击至少间隔 250ms，MOVE_CLICK_WAIT_TIME）
       this.moveTick = now;
-      const npc = f.actorAt(mouse.x, mouse.y);
+      // 優先依等角地圖格座標命中地上物，避免只靠寵物／道具圖片矩形造成手機觸控漏點。
+      const groundKinds = (a: typeof f.actors extends Map<number, infer A> ? A : never) =>
+        a.kind === "item" || a.kind === "gold" || a.kind === "pet";
+      const npc = [...f.actors.values()].find((a) => groundKinds(a) && a.x === grid[0] && a.y === grid[1])
+        ?? f.actorAt(mouse.x, mouse.y);
       if (npc && (npc.kind === "item" || npc.kind === "gold" || npc.kind === "pet")) {
         // 點選地上道具／石幣／寵物：先選取物件，顯示「拾取」按鈕，不直接移動或撿取
         const near = f.self && Math.max(Math.abs(npc.x - f.self.x), Math.abs(npc.y - f.self.y)) <= 1;
@@ -1246,11 +1250,18 @@ class FieldScreen implements Screen {
         && !s.moving(now) && !battle && !modal && !this.menus.windowOpen() && !this.panel.etcOpen && !this.chatWnd;
       if (!target || !valid) {
         if (!target || !s || Math.max(Math.abs(target.x - s.x), Math.abs(target.y - s.y)) > 1) this.pickupTarget = null;
-      } else if (ui.textButton(365, 510, "【拾取】", FONT.YELLOW, "ground-pickup")) {
-        const d = target.x === s.x && target.y === s.y ? -1 : dirTo(target.x - s.x, target.y - s.y);
-        app.net?.send({ t: "PickUp", dir: d });
-        this.turnAt = now;
-        this.pickupTarget = null;
+      } else {
+        // 放大手機觸控範圍，並用高對比底色固定顯示，不再只是小字。
+        ui.box(250, 478, 550, 558, "rgba(20,35,18,0.94)", true);
+        ui.box(250, 478, 550, 558, "#ffe36b", false);
+        ui.hitBox(250, 478, 550, 558, "ground-pickup");
+        ui.text(400 - measure("▼ 拾取地上物品", 24) / 2, 494, "▼ 拾取地上物品", FONT.YELLOW, undefined, 24);
+        if (ui.clicked("ground-pickup")) {
+          const d = target.x === s.x && target.y === s.y ? -1 : dirTo(target.x - s.x, target.y - s.y);
+          app.net?.send({ t: "PickUp", dir: d });
+          this.turnAt = now;
+          this.pickupTarget = null;
+        }
       }
     }
     if (this.chatWnd) this.chatWindow();
