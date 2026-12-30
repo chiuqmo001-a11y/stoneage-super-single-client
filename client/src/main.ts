@@ -1099,9 +1099,8 @@ class FieldScreen implements Screen {
       // 单击：点到 NPC（或地上的宠物）就走过去说话，点地面就走到那一格（两次点击至少间隔 250ms，MOVE_CLICK_WAIT_TIME）
       this.moveTick = now;
       // 優先依等角地圖格座標命中地上物，避免只靠寵物／道具圖片矩形造成手機觸控漏點。
-      const groundKinds = (a: typeof f.actors extends Map<number, infer A> ? A : never) =>
-        a.kind === "item" || a.kind === "gold" || a.kind === "pet";
-      const npc = [...f.actors.values()].find((a) => groundKinds(a) && a.x === grid[0] && a.y === grid[1])
+      const npc = [...f.actors.values()].find((a) =>
+        (a.kind === "item" || a.kind === "gold" || a.kind === "pet") && a.x === grid[0] && a.y === grid[1])
         ?? f.actorAt(mouse.x, mouse.y);
       if (npc && (npc.kind === "item" || npc.kind === "gold" || npc.kind === "pet")) {
         // 點選地上道具／石幣／寵物：先選取物件，顯示「拾取」按鈕，不直接移動或撿取
