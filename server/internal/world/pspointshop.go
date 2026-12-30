@@ -138,9 +138,9 @@ func (w *World) handleTableA2D(p *entity, idx int) {
 func (w *World) rideCertRows(p *entity) []psShopRow {
 	rows := make([]psShopRow, 0, len(psAllRideCertsV2))
 	for _, r := range psAllRideCertsV2 {
-		row := psShopRow{name: r.Name + "骑乘证", act: psActDeal, unitTxt: "宠物", priceTxt: "1 只", hide: eraBeyondCap(r.MinEra)}
+		row := psShopRow{name: r.Name + "骑乘证", act: psActDeal, priceTxt: "免费", hide: eraBeyondCap(r.MinEra)}
 		ver := w.psVerLine(p, r.MinEra)
-		give := fmt.Sprintf("交 1 只 1 转 Lv140 的%s。", r.Name)
+		give := "免费解锁，不消耗宠物。"
 		cond := ""
 		if r.ReqTrans > 0 {
 			cond = fmt.Sprintf("人物要 %d 转以上。", r.ReqTrans)
@@ -165,7 +165,7 @@ func (w *World) rideCertRows(p *entity) []psShopRow {
 
 // rideCertSecs 骑乘证这一节（pageTitle 是页头）。
 func (w *World) rideCertSecs(p *entity, pageTitle string) []psShopSec {
-	return []psShopSec{{title: pageTitle, msg: "交 1 只 1 转 140 的本体，换骑乘资格。\n不收钱。点一项，再挑宠物。",
+	return []psShopSec{{title: pageTitle, msg: "免费取得骑乘资格，不必交出宠物。点选要解锁的骑宠即可。",
 		rows: w.rideCertRows(p), buy: func(w *World, p *entity, i int) { w.handleRideCertV2(p, nil, 0, i) }}}
 }
 
