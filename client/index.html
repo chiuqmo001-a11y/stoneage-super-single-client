@@ -15,8 +15,8 @@
     body.assa-open { justify-content: center; padding-right: var(--assa-reserve, 464px); }
     body.assa-open .stage { width: min(calc(100vw - var(--assa-reserve, 464px) - 48px), calc(100dvh * 4 / 3)); }
   }
-  /* 两张画布的像素数由脚本跟着显示大小设定（ui.ts fitView / fitOverlay），一般不会再被浏览器缩放 */
-  .stage canvas { display: block; width: 100%; height: 100%; aspect-ratio: 16 / 9; outline: none; }
+  /* 外框维持 16:9；游戏本体与覆盖层保留原始 4:3 比例，避免画布内所有功能图示被横向拉伸 */
+  .stage canvas { display: block; position: absolute; left: 50%; top: 0; transform: translateX(-50%); width: auto; height: 100%; aspect-ratio: 4 / 3; outline: none; }
   #overlay { position: absolute; inset: 0; pointer-events: none; }
   /* ?debug 的数据：独立一层盖在画面上面，自带深色底，不会被游戏的字和图盖住 */
   #hud { position: fixed; left: 4px; bottom: 2px; z-index: 10; color: #d0d2da; font-size: 12px; line-height: 16px; white-space: pre;
