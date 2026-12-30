@@ -12,7 +12,6 @@ import (
 	"time"
 
 	_ "modernc.org/sqlite"
-	"github.com/lib/pq"
 )
 
 var (
@@ -125,7 +124,7 @@ type Store interface {
 // DengonKeep 是 DENGONFILELINENUM：每块传言板保留的留言数（档案是 1000 行的环）。
 const DengonKeep = 1000
 
-type sqliteStore struct { db *sql.DB; postgres bool }
+type sqliteStore struct{ db *sql.DB }
 
 const schema = `
 CREATE TABLE IF NOT EXISTS accounts (
@@ -217,38 +216,30 @@ func OpenSQLite(path string) (Store, error) {
 			return nil, fmt.Errorf("升级表结构：%w", err)
 		}
 	}
-	return &sqliteStore{db: db}, nil
+	return &sqliteStore{db}, nil
 }
-
-// OpenPostgres connects to an existing PostgreSQL database without running SQLite migrations.
-func OpenPostgres(url string) (Store, error) {
- db, err := sql.Open("postgres", url); if err != nil { return nil, err }; db.SetMaxOpenConns(5); db.SetMaxIdleConns(2)
- ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second); defer cancel()
- if err := db.PingContext(ctx); err != nil { _ = db.Close(); return nil, fmt.Errorf("连接 PostgreSQL：%w", err) }
- return &sqliteStore{db: db, postgres: true}, nil
-}
-func (s *sqliteStore) bindSQL(q string) string { if !s.postgres { return q }; var b strings.Builder; n:=1; for _,r:=range q { if r=='?' { b.WriteString(fmt.Sprintf("$%d",n)); n++ } else { b.WriteRune(r) } }; return b.String() }
 
 // passwordKey 是存进 pass_hash 的内容：客户端已经把密码算成 MD5（32 位十六进制，session.go 检查格式），服务端照存、照比对，
 // 不再做 PBKDF2（pass_salt 栏位留着但是空的）。大小写统一成小写，免得两边的十六进制写法不同。
 func passwordKey(password string) []byte { return []byte(strings.ToLower(password)) }
 
 func (s *sqliteStore) CreateAccount(ctx context.Context, name, password, secret string) (Account, error) {
-	var id int64
-	err := s.db.QueryRowContext(ctx, s.bindSQL(`INSERT INTO accounts(name, pass_hash, pass_salt, secret, created_at) VALUES(?,?,?,?,?) RETURNING id`), name, passwordKey(password), []byte{}, passwordKey(secret), time.Now().Unix()).Scan(&id)
+	res, err := s.db.ExecContext(ctx, `INSERT INTO accounts(name, pass_hash, pass_salt, secret, created_at) VALUES(?,?,?,?,?)`,
+		name, passwordKey(password), []byte{}, passwordKey(secret), time.Now().Unix())
 	if err != nil {
 		if isUnique(err) {
 			return Account{}, ErrExists
 		}
 		return Account{}, err
 	}
+	id, _ := res.LastInsertId()
 	return Account{ID: id, Name: name}, nil
 }
 
 func (s *sqliteStore) ResetPassword(ctx context.Context, name, secret, password string) error {
 	var id int64
 	var stored []byte
-	err := s.db.QueryRowContext(ctx, s.bindSQL(`SELECT id, secret FROM accounts WHERE name = ?`), name).Scan(&id, &stored)
+	err := s.db.QueryRowContext(ctx, `SELECT id, secret FROM accounts WHERE name = ?`, name).Scan(&id, &stored)
 	if errors.Is(err, sql.ErrNoRows) {
 		return ErrBadLogin
 	}
@@ -261,7 +252,7 @@ func (s *sqliteStore) ResetPassword(ctx context.Context, name, secret, password 
 	if subtle.ConstantTimeCompare(stored, passwordKey(secret)) != 1 {
 		return ErrBadLogin
 	}
-	if s.postgres { _, err = s.db.ExecContext(ctx, `UPDATE accounts SET pass_hash = $1, pass_salt = ''::bytea WHERE id = $2`, passwordKey(password), id) } else { _, err = s.db.ExecContext(ctx, `UPDATE accounts SET pass_hash = ?, pass_salt = X'' WHERE id = ?`, passwordKey(password), id) }
+	_, err = s.db.ExecContext(ctx, `UPDATE accounts SET pass_hash = ?, pass_salt = X'' WHERE id = ?`, passwordKey(password), id)
 	return err
 }
 
@@ -276,7 +267,7 @@ func (s *sqliteStore) AccountInfo(ctx context.Context, id int64) (AccountInfo, e
 	var a AccountInfo
 	var created int64
 	var secret []byte
-	err := s.db.QueryRowContext(ctx, s.bindSQL(`SELECT name, created_at, secret FROM accounts WHERE id = ?`), id).Scan(&a.Name, &created, &secret)
+	err := s.db.QueryRowContext(ctx, `SELECT name, created_at, secret FROM accounts WHERE id = ?`, id).Scan(&a.Name, &created, &secret)
 	if err != nil {
 		return a, err
 	}
@@ -294,7 +285,7 @@ func (s *sqliteStore) SetSecret(ctx context.Context, name, secret string) error 
 }
 
 func (s *sqliteStore) setAccountField(ctx context.Context, col, name string, v []byte) error {
-	res, err := s.db.ExecContext(ctx, s.bindSQL(`UPDATE accounts SET `)+col+` = ? WHERE name = ?`, v, name)
+	res, err := s.db.ExecContext(ctx, `UPDATE accounts SET `+col+` = ? WHERE name = ?`, v, name)
 	if err != nil {
 		return err
 	}
@@ -306,7 +297,7 @@ func (s *sqliteStore) setAccountField(ctx context.Context, col, name string, v [
 
 func (s *sqliteStore) AccountExists(ctx context.Context, name string) (bool, error) {
 	var n int
-	err := s.db.QueryRowContext(ctx, s.bindSQL(`SELECT COUNT(*) FROM accounts WHERE name = ?`), name).Scan(&n)
+	err := s.db.QueryRowContext(ctx, `SELECT COUNT(*) FROM accounts WHERE name = ?`, name).Scan(&n)
 	return n > 0, err
 }
 
@@ -314,7 +305,7 @@ func (s *sqliteStore) Authenticate(ctx context.Context, name, password string) (
 
 	var a Account
 	var hash, salt []byte
-	err := s.db.QueryRowContext(ctx, s.bindSQL(`SELECT id, name, pass_hash, pass_salt FROM accounts WHERE name = ?`), name).
+	err := s.db.QueryRowContext(ctx, `SELECT id, name, pass_hash, pass_salt FROM accounts WHERE name = ?`, name).
 		Scan(&a.ID, &a.Name, &hash, &salt)
 	if errors.Is(err, sql.ErrNoRows) {
 		return Account{}, ErrBadLogin
@@ -340,7 +331,7 @@ func scanChar(row interface{ Scan(...any) error }) (Character, error) {
 }
 
 func (s *sqliteStore) ListCharacters(ctx context.Context, accountID int64) ([]Character, error) {
-	rows, err := s.db.QueryContext(ctx, s.bindSQL(`SELECT `)+charCols+` FROM characters WHERE account_id = ? AND deleted = 0 ORDER BY id`, accountID)
+	rows, err := s.db.QueryContext(ctx, `SELECT `+charCols+` FROM characters WHERE account_id = ? AND deleted = 0 ORDER BY id`, accountID)
 	if err != nil {
 		return nil, err
 	}
@@ -364,22 +355,23 @@ func (s *sqliteStore) CreateCharacter(ctx context.Context, c Character) (Charact
 		c.MP = 100
 	}
 	c.Elder = c.Hometown // CHAR_getInitElderPosition：新角色的记录点是出生村落的长老
-	err := s.db.QueryRowContext(ctx, s.bindSQL(`INSERT INTO characters(account_id, name, sprite, level, hometown, floor, x, y, dir, created_at,
+	res, err := s.db.ExecContext(ctx, `INSERT INTO characters(account_id, name, sprite, level, hometown, floor, x, y, dir, created_at,
 		face, vital, str, tgh, dex, earth, water, fire, wind, charm, logins, exp, dp, trans, hp, mp, points, gold, items, elder, savepoints, fame, pool, endevent, nowevent, pets, magic, addexp, pig, addressbook, family, luck, luck_time, trans_eq)
-		VALUES(?,?,?,?,?,?,?,?,?,?, ?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?) RETURNING id`), c.AccountID, c.Name, c.Sprite, c.Level, c.Hometown, c.Floor, c.X, c.Y, c.Dir, time.Now().Unix(),
-		c.Face, c.Vital, c.Str, c.Tgh, c.Dex, c.Earth, c.Water, c.Fire, c.Wind, c.Charm, c.Logins, c.Exp, c.DP, c.Trans, c.HP, c.MP, c.Points, c.Gold, c.Items, c.Elder, c.SavePoints, c.Fame, c.Pool, c.EndEvents, c.NowEvents, c.Pets, c.Magic, c.AddExp, c.Pig, c.AddressBook, c.Family, c.Luck, c.LuckTime, c.TransEq).Scan(&c.ID)
+		VALUES(?,?,?,?,?,?,?,?,?,?, ?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`, c.AccountID, c.Name, c.Sprite, c.Level, c.Hometown, c.Floor, c.X, c.Y, c.Dir, time.Now().Unix(),
+		c.Face, c.Vital, c.Str, c.Tgh, c.Dex, c.Earth, c.Water, c.Fire, c.Wind, c.Charm, c.Logins, c.Exp, c.DP, c.Trans, c.HP, c.MP, c.Points, c.Gold, c.Items, c.Elder, c.SavePoints, c.Fame, c.Pool, c.EndEvents, c.NowEvents, c.Pets, c.Magic, c.AddExp, c.Pig, c.AddressBook, c.Family, c.Luck, c.LuckTime, c.TransEq)
 	if err != nil {
 		if isUnique(err) {
 			return Character{}, ErrExists
 		}
 		return Character{}, err
 	}
+	c.ID, _ = res.LastInsertId()
 	return c, nil
 }
 
 // DeleteCharacter 只做标记删除；名字释放出来给别人用。
 func (s *sqliteStore) DeleteCharacter(ctx context.Context, accountID, charID int64) error {
-	query := `UPDATE characters SET deleted = 1, name = name || '#' || id WHERE id = ? AND account_id = ? AND deleted = 0`; if s.postgres { query = `UPDATE characters SET deleted = 1, name = name || '#' || id::text WHERE id = ? AND account_id = ? AND deleted = 0` }; res, err := s.db.ExecContext(ctx, s.bindSQL(query), charID, accountID)
+	res, err := s.db.ExecContext(ctx, `UPDATE characters SET deleted = 1, name = name || '#' || id WHERE id = ? AND account_id = ? AND deleted = 0`, charID, accountID)
 	if err != nil {
 		return err
 	}
@@ -390,7 +382,7 @@ func (s *sqliteStore) DeleteCharacter(ctx context.Context, accountID, charID int
 }
 
 func (s *sqliteStore) GetCharacter(ctx context.Context, accountID, charID int64) (Character, error) {
-	c, err := scanChar(s.db.QueryRowContext(ctx, s.bindSQL(`SELECT `+charCols+` FROM characters WHERE id = ? AND account_id = ? AND deleted = 0`), charID, accountID))
+	c, err := scanChar(s.db.QueryRowContext(ctx, `SELECT `+charCols+` FROM characters WHERE id = ? AND account_id = ? AND deleted = 0`, charID, accountID))
 	if errors.Is(err, sql.ErrNoRows) {
 		return Character{}, ErrNotFound
 	}
@@ -398,17 +390,17 @@ func (s *sqliteStore) GetCharacter(ctx context.Context, accountID, charID int64)
 }
 
 func (s *sqliteStore) SavePosition(ctx context.Context, charID int64, floor, x, y, dir int) error {
-	_, err := s.db.ExecContext(ctx, s.bindSQL(`UPDATE characters SET floor = ?, x = ?, y = ?, dir = ? WHERE id = ?`), floor, x, y, dir, charID)
+	_, err := s.db.ExecContext(ctx, `UPDATE characters SET floor = ?, x = ?, y = ?, dir = ? WHERE id = ?`, floor, x, y, dir, charID)
 	return err
 }
 
 func (s *sqliteStore) AddLogin(ctx context.Context, charID int64) error {
-	_, err := s.db.ExecContext(ctx, s.bindSQL(`UPDATE characters SET logins = logins + 1 WHERE id = ?`), charID)
+	_, err := s.db.ExecContext(ctx, `UPDATE characters SET logins = logins + 1 WHERE id = ?`, charID)
 	return err
 }
 
 func (s *sqliteStore) AllCharacters(ctx context.Context) ([]Character, error) {
-	rows, err := s.db.QueryContext(ctx, s.bindSQL(`SELECT `)+charCols+` FROM characters WHERE deleted = 0 ORDER BY id`)
+	rows, err := s.db.QueryContext(ctx, `SELECT `+charCols+` FROM characters WHERE deleted = 0 ORDER BY id`)
 	if err != nil {
 		return nil, err
 	}
@@ -425,7 +417,7 @@ func (s *sqliteStore) AllCharacters(ctx context.Context) ([]Character, error) {
 }
 
 func (s *sqliteStore) SaveExpPets(ctx context.Context, charID int64, exp int, pets string) error {
-	_, err := s.db.ExecContext(ctx, s.bindSQL(`UPDATE characters SET exp=?, pets=? WHERE id = ?`), exp, pets, charID)
+	_, err := s.db.ExecContext(ctx, `UPDATE characters SET exp=?, pets=? WHERE id = ?`, exp, pets, charID)
 	return err
 }
 
@@ -441,18 +433,18 @@ func progressArgs(c Character) []any {
 }
 
 func (s *sqliteStore) SaveProgress(ctx context.Context, c Character) error {
-	_, err := s.db.ExecContext(ctx, s.bindSQL(progressSQL), progressArgs(c)...)
+	_, err := s.db.ExecContext(ctx, progressSQL, progressArgs(c)...)
 	return err
 }
 
 func (s *sqliteStore) DengonMaxID(ctx context.Context, board string) (int, error) {
 	var n int
-	err := s.db.QueryRowContext(ctx, s.bindSQL(`SELECT COALESCE(MAX(id), 0) FROM dengon WHERE board = ?`), board).Scan(&n)
+	err := s.db.QueryRowContext(ctx, `SELECT COALESCE(MAX(id), 0) FROM dengon WHERE board = ?`, board).Scan(&n)
 	return n, err
 }
 
 func (s *sqliteStore) DengonPosts(ctx context.Context, board string, fromID, toID int) (map[int]string, error) {
-	rows, err := s.db.QueryContext(ctx, s.bindSQL(`SELECT id, text FROM dengon WHERE board = ? AND id BETWEEN ? AND ?`), board, fromID, toID)
+	rows, err := s.db.QueryContext(ctx, `SELECT id, text FROM dengon WHERE board = ? AND id BETWEEN ? AND ?`, board, fromID, toID)
 	if err != nil {
 		return nil, err
 	}
@@ -478,26 +470,31 @@ func (s *sqliteStore) AddDengon(ctx context.Context, board, text string) (int, e
 	}
 	defer func() { _ = tx.Rollback() }()
 	var id int
-	if err := tx.QueryRowContext(ctx, s.bindSQL(`SELECT COALESCE(MAX(id), 0) FROM dengon WHERE board = ?`), board).Scan(&id); err != nil {
+	if err := tx.QueryRowContext(ctx, `SELECT COALESCE(MAX(id), 0) FROM dengon WHERE board = ?`, board).Scan(&id); err != nil {
 		return 0, err
 	}
 	id++
-	if _, err := tx.ExecContext(ctx, s.bindSQL(`INSERT INTO dengon(board, id, text) VALUES(?,?,?)`), board, id, text); err != nil {
+	if _, err := tx.ExecContext(ctx, `INSERT INTO dengon(board, id, text) VALUES(?,?,?)`, board, id, text); err != nil {
 		return 0, err
 	}
-	if _, err := tx.ExecContext(ctx, s.bindSQL(`DELETE FROM dengon WHERE board = ? AND id <= ?`), board, id-DengonKeep); err != nil {
+	if _, err := tx.ExecContext(ctx, `DELETE FROM dengon WHERE board = ? AND id <= ?`, board, id-DengonKeep); err != nil {
 		return 0, err
 	}
 	return id, tx.Commit()
 }
 
 func (s *sqliteStore) BackupTo(ctx context.Context, dst string) error {
-	if s.postgres { return fmt.Errorf("PostgreSQL backups are managed by Neon") }; _, err := s.db.ExecContext(ctx, `VACUUM INTO ?`, dst); return err
+	_, err := s.db.ExecContext(ctx, `VACUUM INTO ?`, dst)
+	return err
 }
 
 func (s *sqliteStore) Close() error { return s.db.Close() }
 
-func isUnique(err error) bool { if err == nil { return false }; if pe, ok := err.(*pq.Error); ok { return string(pe.Code) == "23505" }; return strings.Contains(err.Error(), "UNIQUE") }
+func isUnique(err error) bool {
+ if err == nil { return false }
+ msg := strings.ToLower(err.Error())
+ return strings.Contains(msg, "unique") || strings.Contains(msg, "duplicate key value violates unique constraint")
+}
 
 // DuelRow 是强者表的一行。
 type DuelRow struct {
@@ -509,9 +506,9 @@ type DuelRow struct {
 }
 
 func (s *sqliteStore) DuelRanking(ctx context.Context, start, n int) ([]DuelRow, error) {
-	rows, err := s.db.QueryContext(ctx, s.bindSQL(`SELECT c.id, c.name, c.level, c.dp,
+	rows, err := s.db.QueryContext(ctx, `SELECT c.id, c.name, c.level, c.dp,
 		(SELECT COUNT(*) FROM characters d WHERE d.deleted = 0 AND d.dp > c.dp)
-		FROM characters c WHERE c.deleted = 0 ORDER BY c.dp DESC, c.id LIMIT ? OFFSET ?`), n, start)
+		FROM characters c WHERE c.deleted = 0 ORDER BY c.dp DESC, c.id LIMIT ? OFFSET ?`, n, start)
 	if err != nil {
 		return nil, err
 	}
@@ -529,14 +526,14 @@ func (s *sqliteStore) DuelRanking(ctx context.Context, start, n int) ([]DuelRow,
 
 func (s *sqliteStore) DuelRank(ctx context.Context, charID int64) (int, error) {
 	var n int
-	err := s.db.QueryRowContext(ctx, s.bindSQL(`SELECT COUNT(*) FROM characters d WHERE d.deleted = 0 AND
-		(d.dp > (SELECT dp FROM characters WHERE id = ?) OR d.dp = (SELECT dp FROM characters WHERE id = ?) AND d.id < ?)`),
+	err := s.db.QueryRowContext(ctx, `SELECT COUNT(*) FROM characters d WHERE d.deleted = 0 AND
+		(d.dp > (SELECT dp FROM characters WHERE id = ?) OR d.dp = (SELECT dp FROM characters WHERE id = ?) AND d.id < ?)`,
 		charID, charID, charID).Scan(&n)
 	return n, err
 }
 
 func (s *sqliteStore) LoadFamilies(ctx context.Context) (map[int]string, error) {
-	rows, err := s.db.QueryContext(ctx, s.bindSQL(`SELECT id, data FROM families`))
+	rows, err := s.db.QueryContext(ctx, `SELECT id, data FROM families`)
 	if err != nil {
 		return nil, err
 	}
@@ -554,19 +551,19 @@ func (s *sqliteStore) LoadFamilies(ctx context.Context) (map[int]string, error) 
 }
 
 func (s *sqliteStore) SaveFamily(ctx context.Context, id int, data string) error {
-	_, err := s.db.ExecContext(ctx, s.bindSQL(`INSERT INTO families(id, data) VALUES(?, ?) ON CONFLICT(id) DO UPDATE SET data = excluded.data`), id, data)
+	_, err := s.db.ExecContext(ctx, `INSERT INTO families(id, data) VALUES(?, ?) ON CONFLICT(id) DO UPDATE SET data = excluded.data`, id, data)
 	return err
 }
 
 func (s *sqliteStore) DeleteFamily(ctx context.Context, id int) error {
-	_, err := s.db.ExecContext(ctx, s.bindSQL(`DELETE FROM families WHERE id = ?`), id)
+	_, err := s.db.ExecContext(ctx, `DELETE FROM families WHERE id = ?`, id)
 	return err
 }
 
 // GetKV 回传 key 的值，没有时回空字串。
 func (s *sqliteStore) GetKV(ctx context.Context, key string) (string, error) {
 	var v string
-	err := s.db.QueryRowContext(ctx, s.bindSQL(`SELECT value FROM kv WHERE key = ?`), key).Scan(&v)
+	err := s.db.QueryRowContext(ctx, `SELECT value FROM kv WHERE key = ?`, key).Scan(&v)
 	if errors.Is(err, sql.ErrNoRows) {
 		return "", nil
 	}
@@ -574,7 +571,7 @@ func (s *sqliteStore) GetKV(ctx context.Context, key string) (string, error) {
 }
 
 func (s *sqliteStore) PutKV(ctx context.Context, key, value string) error {
-	_, err := s.db.ExecContext(ctx, s.bindSQL(`INSERT INTO kv(key, value) VALUES(?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value`), key, value)
+	_, err := s.db.ExecContext(ctx, `INSERT INTO kv(key, value) VALUES(?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value`, key, value)
 	return err
 }
 
@@ -584,11 +581,11 @@ func (s *sqliteStore) SaveProgressAndKV(ctx context.Context, c Character, kvs ma
 		return err
 	}
 	defer func() { _ = tx.Rollback() }()
-	if _, err := tx.ExecContext(ctx, s.bindSQL(progressSQL), progressArgs(c)...); err != nil {
+	if _, err := tx.ExecContext(ctx, progressSQL, progressArgs(c)...); err != nil {
 		return err
 	}
 	for k, v := range kvs {
-		if _, err := tx.ExecContext(ctx, s.bindSQL(`INSERT INTO kv(key, value) VALUES(?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value`), k, v); err != nil {
+		if _, err := tx.ExecContext(ctx, `INSERT INTO kv(key, value) VALUES(?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value`, k, v); err != nil {
 			return err
 		}
 	}
@@ -602,12 +599,12 @@ func (s *sqliteStore) SaveProgressesAndKV(ctx context.Context, kvs map[string]st
 	}
 	defer func() { _ = tx.Rollback() }()
 	for _, c := range chars {
-		if _, err := tx.ExecContext(ctx, s.bindSQL(progressSQL), progressArgs(c)...); err != nil {
+		if _, err := tx.ExecContext(ctx, progressSQL, progressArgs(c)...); err != nil {
 			return err
 		}
 	}
 	for k, v := range kvs {
-		if _, err := tx.ExecContext(ctx, s.bindSQL(`INSERT INTO kv(key, value) VALUES(?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value`), k, v); err != nil {
+		if _, err := tx.ExecContext(ctx, `INSERT INTO kv(key, value) VALUES(?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value`, k, v); err != nil {
 			return err
 		}
 	}
@@ -624,7 +621,7 @@ func (s *sqliteStore) SaveMultiProgress(ctx context.Context, chars ...Character)
 	}
 	defer func() { _ = tx.Rollback() }()
 	for _, c := range chars {
-		if _, err := tx.ExecContext(ctx, s.bindSQL(progressSQL), progressArgs(c)...); err != nil {
+		if _, err := tx.ExecContext(ctx, progressSQL, progressArgs(c)...); err != nil {
 			return err
 		}
 	}
