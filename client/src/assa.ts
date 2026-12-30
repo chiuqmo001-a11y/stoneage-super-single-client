@@ -2087,15 +2087,20 @@ export class AssaPanel {
       if (c === undefined) { c = tc?.(n) ?? null; cache.set(n, c); }
       return c;
     };
-    for (let y = 0; y < m.h; y++) {
-      for (let x = 0; x < m.w; x++) {
-        const k = y * m.w + x, wk = m.walk[k];
+    // 分批绘制，每批最多 8192 格后让出主线程；地图资料量大时不会一次占住整个 iPhone 画面。
+    let index = 0;
+    const total = m.w * m.h;
+    const drawChunk = () => {
+      if (this.mapBase.cv !== cv) return; // 新地图/新版本已取代这张底图，停止旧任务
+      const end = Math.min(total, index + 8192);
+      for (; index < end; index++) {
+        const x = index % m.w, y = Math.floor(index / m.w), wk = m.walk[index];
         if (!wk) continue;
         let r0: number, g0: number, b0: number;
         if (wk === 3) { r0 = 56; g0 = 242; b0 = 255; }
         else {
-          const o = m.objs[k];
-          const c = (o > 99 ? colorOf(o) : null) ?? colorOf(m.tiles[k]);
+          const o = m.objs[index];
+          const c = (o > 99 ? colorOf(o) : null) ?? colorOf(m.tiles[index]);
           const walkable = wk === 2;
           [r0, g0, b0] = c ?? (walkable ? [176, 156, 112] : [70, 62, 50]);
           if (!walkable) { r0 *= 0.55; g0 *= 0.55; b0 *= 0.55; }
@@ -2106,7 +2111,9 @@ export class AssaPanel {
           g.fillRect(cx, cy, bw, bh);
         }
       }
-    }
+      if (index < total) setTimeout(drawChunk, 0);
+    };
+    drawChunk();
     return cv;
   }
 
