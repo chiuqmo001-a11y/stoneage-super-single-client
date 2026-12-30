@@ -146,6 +146,12 @@ export class PetWindow {
       if (p.state === "ride") { color = FONT.YELLOW; btnNo = 195; }
       const nameId = `pet-name${p.slot}`;
       if (this.centerText(x + 3, y, p.freeName || p.name, color, nameId)) { this.sel = p.slot; this.page = 1; this.dir = 1; }
+      // 每隻寵物列右側提供明確的丟棄按鈕；騎乘中的寵物不可丟棄，沿用既有確認流程。
+      const dropId = `pet-drop-${p.slot}`;
+      if (ui.text(x + 190, y, "丟棄", p.state === "ride" ? FONT.GRAY : FONT.YELLOW, dropId) && p.state !== "ride") {
+        this.host.drop(p.slot);
+      }
+      if (ui.hovered(dropId)) ui.bottomLine = p.state === "ride" ? "騎乘中的寵物不可丟棄。" : "丟棄這隻寵物（會先要求確認）。";
       if (ui.hovered(nameId)) {
         ui.bottomLine = "点名字看详细资料，按右键丢出宠物。";
         // MOUSE_RIGHT_CRICK：丢出（_DROPPETWND 先问"确定要丢出你的宠物吗？"）
