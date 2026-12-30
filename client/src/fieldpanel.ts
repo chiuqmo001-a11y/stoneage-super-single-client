@@ -193,6 +193,7 @@ export interface PanelHost {
   broadcast(): boolean;             // 族长广播开着（pc.channel == 5，钮换成 CG_FIELD_CHANNEL_BTN_ON 26238）
   actions(): void;                   // 动作窗口
   quests(): void;                    // 任务查询窗口（quests.ts）
+  system(): void;                    // 独立常驻入口：打开 / 关闭原有 SYSTEM 选单
   // 原版在底部任务栏的四个窗口（任务栏没做），放在上方石板右边
   menuWindow(kind: "status" | "pets" | "items" | "album"): { open: boolean; toggle(): void };
   chat(text: string, color: string): void;
@@ -272,6 +273,14 @@ export class FieldPanel {
   frame(rects: [number, number, number, number][]) {
     if (this.pendingFs && performance.now() - this.pushAt >= PUSH_WAIT) { this.pendingFs = false; this.pushAt = performance.now(); this.host.setEtc(this.host.etc()); }
     if (this.etcOpen) this.etcWindow(rects);
+    // 常驻独立入口：即使上方功能列因其他窗口开启而隐藏，仍可直接打开原有 SYSTEM 选单。
+    // 放在右上角楼层坐标下方，避免覆盖原本功能列与中央窗口。
+    uiButtonSystem: {
+      const ui = this.host.ui;
+      ui.box(738, 88, 796, 119, "rgba(24, 35, 25, 0.88)", true);
+      ui.box(738, 88, 796, 119, "#c8a060", false);
+      if (ui.textButton(747, 96, "系統", FONT.YELLOW, "fp-system-open")) this.host.system();
+    }
     if (this.host.hidden() || this.etcOpen) return;
     const ui = this.host.ui, h = this.host;
     // 原版画在 (148, 27)，但这套资源的 28553 锚点偏了 17 像素（左边出画面、底图上的字和钮错开），右移对齐
