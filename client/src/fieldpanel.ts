@@ -211,7 +211,98 @@ export class FieldPanel {
   private extraLoading = false;
   private scaledOriginal: Map<number, HTMLCanvasElement> | null = null;
   private scaledOriginalLoading = false;
-  constructor(host: PanelHost) { this.host = host; }
+
+  private quickToolbar: HTMLDivElement | null = null;
+  private quickToolbarOpen = false;
+
+  constructor(host: PanelHost) {
+    this.host = host;
+    this.createQuickToolbar();
+  }
+
+  /** 放在遊戲 canvas 右側黑色留白的獨立 HTML 工具列，不佔用 800×600 遊戲畫布。 */
+  private createQuickToolbar() {
+    const canvas = document.getElementById("view") as HTMLCanvasElement | null;
+    if (!canvas) return;
+    const root = document.createElement("div");
+    root.id = "sa-quick-toolbar";
+    Object.assign(root.style, {
+      position: "fixed", zIndex: "30", display: "flex", flexDirection: "column",
+      gap: "4px", padding: "4px", boxSizing: "border-box",
+      background: "rgba(18,25,20,.94)", border: "2px solid #b99a62",
+      borderRadius: "9px", boxShadow: "0 2px 9px rgba(0,0,0,.65)",
+      maxHeight: "78dvh", overflowY: "auto", overscrollBehavior: "contain",
+    } as CSSStyleDeclaration);
+    const makeButton = (label: string, title: string, action: () => void) => {
+      const b = document.createElement("button");
+      b.type = "button"; b.textContent = label; b.title = title; b.setAttribute("aria-label", title);
+      Object.assign(b.style, {
+        minHeight: "29px", padding: "3px 5px", border: "1px solid #b99a62",
+        borderRadius: "5px", background: "linear-gradient(#45523d,#263326)",
+        color: "#ffe078", font: "bold 13px system-ui,sans-serif",
+        textShadow: "1px 1px 1px #000", touchAction: "manipulation",
+        cursor: "pointer", whiteSpace: "nowrap",
+      } as CSSStyleDeclaration);
+      b.addEventListener("click", action);
+      return b;
+    };
+    const launcher = makeButton("功能", "展開快捷功能", () => {
+      this.quickToolbarOpen = !this.quickToolbarOpen;
+      this.updateQuickToolbar();
+    });
+    root.append(launcher);
+    const entries: [string, string, () => void][] = [
+      ["設定", "遊戲設定", () => this.toggleEtc()],
+      ["組隊", "加入或離開隊伍", () => {
+        const h = this.host;
+        if (noPartyFloor(h.floor())) return;
+        if (h.inParty()) { if (this.canSend()) h.party(false); }
+        else { const f = h.front(); if (f && !f.battle) { if (this.canSend()) h.party(true); } else h.openClone(); }
+      }],
+      ["交易", "與面前玩家交易", () => { const h = this.host; if (!h.walking() && !h.inParty() && h.front() && this.canSend()) h.trade(); }],
+      ["家族", "家族功能", () => this.host.family()],
+      ["狀態", "人物狀態", () => this.host.menuWindow("status").toggle()],
+      ["寵物", "寵物功能", () => this.host.menuWindow("pets").toggle()],
+      ["道具", "背包與裝備", () => this.host.menuWindow("items").toggle()],
+      ["拍賣", "拍賣行", () => { if (this.canSend()) this.host.auction(); }],
+      ["相簿", "寵物相簿", () => this.host.menuWindow("album").toggle()],
+      ["參戰", "加入面前玩家的戰鬥", () => {
+        const h = this.host, f = h.floor();
+        const blocked = [1008,1021,3008,3021,10919,10920,20711,20712,10204].includes(f);
+        if (!blocked && (!h.inParty() || h.isLeader()) && h.front()?.battle && this.canSend()) h.joinBattle();
+      }],
+      ["決鬥", "向面前玩家發起決鬥", () => { const h = this.host; if ((!h.inParty() || h.isLeader()) && h.front() && this.canSend()) h.duel(); }],
+      ["任務", "任務查詢", () => this.host.quests()],
+      ["動作", "人物動作", () => this.host.actions()],
+    ];
+    for (const [label, title, action] of entries) root.append(makeButton(label, title, action));
+    document.body.append(root);
+    this.quickToolbar = root;
+    this.updateQuickToolbar();
+    window.addEventListener("resize", () => this.updateQuickToolbar(), { passive: true });
+    window.addEventListener("orientationchange", () => this.updateQuickToolbar(), { passive: true });
+  }
+
+  private updateQuickToolbar() {
+    const root = this.quickToolbar;
+    const canvas = document.getElementById("view") as HTMLCanvasElement | null;
+    if (!root || !canvas) return;
+    const r = canvas.getBoundingClientRect();
+    const outside = Math.max(0, window.innerWidth - r.right);
+    const narrow = outside < 145;
+    const width = Math.max(42, Math.min(176, outside - 6));
+    root.style.width = `${width}px`;
+    root.style.right = "4px";
+    root.style.top = `${Math.max(6, Math.min(r.top + 6, window.innerHeight - Math.min(window.innerHeight * .78, 520) - 6))}px`;
+    const buttons = Array.from(root.querySelectorAll("button")) as HTMLButtonElement[];
+    buttons[0].textContent = this.quickToolbarOpen ? "收合" : "功能";
+    buttons[0].title = this.quickToolbarOpen ? "收合快捷功能" : "展開快捷功能";
+    for (let i = 1; i < buttons.length; i++) {
+      buttons[i].style.display = this.quickToolbarOpen ? "block" : "none";
+      buttons[i].style.minHeight = narrow ? "27px" : "31px";
+      buttons[i].style.fontSize = narrow ? "12px" : "13px";
+    }
+  }
 
   private scaleButton(src: HTMLCanvasElement, factor = 1.22): HTMLCanvasElement {
     const out = document.createElement("canvas");
@@ -275,59 +366,6 @@ export class FieldPanel {
     if (this.etcOpen) this.etcWindow(rects);
     // 常驻独立入口：即使上方功能列因其他窗口开启而隐藏，仍可直接打开原有 SYSTEM 选单。
     // 放在右上角楼层坐标下方，避免覆盖原本功能列与中央窗口。
-    uiButtonSystem: {
-      const ui = this.host.ui;
-      ui.box(738, 88, 796, 119, "rgba(24, 35, 25, 0.88)", true);
-      ui.box(738, 88, 796, 119, "#c8a060", false);
-      if (ui.textButton(747, 96, "系統", FONT.YELLOW, "fp-system-open")) this.host.system();
-    }
-    // 將原本散落在左右上方的小圖示，集中成 SYSTEM 下方的手機快捷按鈕。
-    // 每個快捷鍵直接呼叫原本功能，原始頂部圖示與功能仍保留。
-    {
-      const ui = this.host.ui, h = this.host;
-      const x0 = 660, y0 = 124, bw = 66, bh = 25, gapX = 5, gapY = 4;
-      const rows = 7;
-      ui.box(x0 - 4, y0 - 4, 798, y0 + rows * (bh + gapY) - gapY + 4, "rgba(18, 25, 20, 0.82)", true);
-      ui.box(x0 - 4, y0 - 4, 798, y0 + rows * (bh + gapY) - gapY + 4, "#c8a060", false);
-      const quick = (label: string, id: string, index: number, action: () => void, hint: string) => {
-        const col = index % 2, row = Math.floor(index / 2);
-        const x = x0 + col * (bw + gapX), y = y0 + row * (bh + gapY);
-        const over = ui.hitBox(x, y, x + bw, y + bh, id);
-        ui.box(x, y, x + bw, y + bh, over ? "rgba(115, 91, 45, 0.95)" : "rgba(43, 51, 42, 0.94)", true);
-        ui.box(x, y, x + bw, y + bh, "#b99a62", false);
-        ui.text(x + 19, y + 5, label, FONT.YELLOW, undefined);
-        if (over) ui.bottomLine = hint;
-        if (ui.clicked(id)) action();
-      };
-      quick("設定", "fp-quick-menu", 0, () => this.toggleEtc(), "遊戲設定：組隊、決鬥、頻道與交易。");
-      quick("組隊", "fp-quick-party", 1, () => {
-        if (noPartyFloor(h.floor())) return;
-        if (h.inParty()) { if (this.canSend()) h.party(false); }
-        else {
-          const f = h.front();
-          if (f && !f.battle) { if (this.canSend()) h.party(true); }
-          else h.openClone();
-        }
-      }, "加入或離開隊伍；面前無人時可開啟分身建隊。");
-      quick("交易", "fp-quick-trade", 2, () => {
-        if (!h.walking() && !h.inParty() && h.front() && this.canSend()) h.trade();
-      }, "與面前玩家交易。");
-      quick("家族", "fp-quick-family", 3, () => h.family(), "開啟家族功能。");
-      quick("狀態", "fp-quick-status", 4, () => h.menuWindow("status").toggle(), "人物狀態與能力值。");
-      quick("寵物", "fp-quick-pets", 5, () => h.menuWindow("pets").toggle(), "寵物狀態與技能。");
-      quick("道具", "fp-quick-items", 6, () => h.menuWindow("items").toggle(), "背包與裝備。");
-      quick("拍賣", "fp-quick-auction", 7, () => { if (this.canSend()) h.auction(); }, "開啟拍賣行。");
-      quick("相簿", "fp-quick-album", 8, () => h.menuWindow("album").toggle(), "寵物相簿。");
-      quick("參戰", "fp-quick-join", 9, () => {
-        const f = h.floor(), blocked = [1008, 1021, 3008, 3021, 10919, 10920, 20711, 20712, 10204].includes(f);
-        if (!blocked && (!h.inParty() || h.isLeader()) && h.front()?.battle && this.canSend()) h.joinBattle();
-      }, "加入面前玩家的戰鬥。");
-      quick("決鬥", "fp-quick-duel", 10, () => {
-        if ((!h.inParty() || h.isLeader()) && h.front() && this.canSend()) h.duel();
-      }, "向面前玩家發起決鬥。");
-      quick("任務", "fp-quick-help", 11, () => h.quests(), "開啟任務查詢。");
-      quick("動作", "fp-quick-act", 12, () => h.actions(), "開啟人物動作。");
-    }
     if (this.host.hidden() || this.etcOpen) return;
     const ui = this.host.ui, h = this.host;
     // 原版画在 (148, 27)，但这套资源的 28553 锚点偏了 17 像素（左边出画面、底图上的字和钮错开），右移对齐
