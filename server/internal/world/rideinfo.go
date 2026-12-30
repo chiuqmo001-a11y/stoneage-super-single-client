@@ -187,7 +187,7 @@ func (w *World) rideOverview(e *entity) []rideInfoRow {
 
 // rideInfoText 是送给客户端的窗口文字。
 func (w *World) rideInfoText(e *entity) string {
-	lines := []string{"foot|取得：" + rideCertWhere + "→全版本骑乘证（交1只1转Lv140本体）"}
+	lines := []string{"foot|取得：" + rideCertWhere + "→全版本骑乘证（免费，不消耗宠物）"}
 	for _, r := range w.rideOverview(e) {
 		lines = append(lines, strings.Join([]string{"row", psField(r.Group), psField(r.Name), r.State, psField(r.Note), r.Held}, "|"))
 	}
