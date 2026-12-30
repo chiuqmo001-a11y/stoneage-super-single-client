@@ -295,7 +295,7 @@ export class FieldPanel {
         const over = ui.hitBox(x, y, x + bw, y + bh, id);
         ui.box(x, y, x + bw, y + bh, over ? "rgba(115, 91, 45, 0.95)" : "rgba(43, 51, 42, 0.94)", true);
         ui.box(x, y, x + bw, y + bh, "#b99a62", false);
-        ui.text(x + bw / 2, y + 5, label, FONT.YELLOW, undefined);
+        ui.text(x + 19, y + 5, label, FONT.YELLOW, undefined);
         if (over) ui.bottomLine = hint;
         if (ui.clicked(id)) action();
       };
