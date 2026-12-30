@@ -411,7 +411,11 @@ export function drawOverlay(ctx: CanvasRenderingContext2D, ui: Ui) {
     }
     const y = t.y + size / 2 + 0.5;
     if (align !== lastAlign) { ctx.textAlign = align; lastAlign = align; }
-    ctx.strokeText(text, x, y);
+    // iOS Safari 在白色系 NPC／系統聊天大量重繪時，避免每幀額外執行昂貴的描邊字形。
+    // 白字直接填色；其他顏色保留原本黑色描邊。
+    if (t.color.toLowerCase() !== "#ffffff" && t.color.toLowerCase() !== "#fff") {
+      ctx.strokeText(text, x, y);
+    }
     ctx.fillStyle = t.color;
     ctx.fillText(text, x, y);
   }
