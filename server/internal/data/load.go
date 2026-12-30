@@ -115,3 +115,36 @@ func (g *Game) WarpAt(floor, x, y int) (Warp, bool) {
 	w, ok := g.Warps[floor][[2]int{x, y}]
 	return w, ok
 }
+
+// registerYearBeastTestEggs 註冊固定對應單一寵物的測試蛋。
+// 使用 ITEM_MysteriousGift 既有流程，成功後加入寵物欄並消耗一顆蛋。
+func registerYearBeastTestEggs(g *Game) {
+	if g == nil || g.Items == nil || g.Battle == nil {
+		return
+	}
+	eggs := []struct {
+		id      int
+		name    string
+		memo    string
+		enemyID int
+	}{
+		{990001, "自製馬年獸蛋（測試）", "測試道具：使用後獲得馬年獸。", 1794},
+		{990002, "自製羊年獸蛋（測試）", "測試道具：使用後獲得羊年獸。", 2072},
+		{990003, "自製鼠年獸蛋（測試）", "測試道具：使用後獲得鼠年獸。", 2827},
+	}
+	for _, egg := range eggs {
+		if g.Battle.Enemies[egg.enemyID] == nil {
+			g.Warnings = append(g.Warnings, fmt.Sprintf("年獸測試蛋 %d 未註冊：找不到敵人編號 %d", egg.id, egg.enemyID))
+			continue
+		}
+		if _, exists := g.Items[egg.id]; exists {
+			g.Warnings = append(g.Warnings, fmt.Sprintf("年獸測試蛋 %d 未註冊：道具編號已存在", egg.id))
+			continue
+		}
+		g.Items[egg.id] = &ItemDef{
+			ID: egg.id, Name: egg.name, SecretName: egg.name, Memo: egg.memo,
+			Argument: fmt.Sprintf("1|%d", egg.enemyID), UseFunc: "ITEM_MysteriousGift",
+			Image: 0, Type: ItemOther, Field: 0, Target: 0, MaxPile: 20,
+		}
+	}
+}
