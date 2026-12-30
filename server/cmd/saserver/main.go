@@ -68,21 +68,21 @@ func main() {
 		log.Warn("原版数据", "msg", w)
 	}
 
-	applyPendingRestore(cfg.DB, log)
-	db, err := store.OpenSQLite(cfg.DB)
-	if err != nil {
-		log.Error("打开数据库失败", "err", err)
-		os.Exit(1)
+	var db store.Store
+	usePostgres := strings.TrimSpace(os.Getenv("DATABASE_URL")) != ""
+	if usePostgres {
+		log.Info("使用 Neon PostgreSQL 持久化数据库")
+		db, err = store.OpenPostgres(strings.TrimSpace(os.Getenv("DATABASE_URL")))
+	} else {
+		log.Warn("DATABASE_URL 未设置，使用本机 SQLite")
+		applyPendingRestore(cfg.DB, log)
+		db, err = store.OpenSQLite(cfg.DB)
 	}
+	if err != nil { log.Error("打开数据库失败", "err", err); os.Exit(1) }
 	defer db.Close()
-	if err := world.MigrateExp(context.Background(), db, game, log); err != nil {
-		log.Error("换算经验存档失败", "err", err)
-		os.Exit(1)
-	}
-	// 各角色自己的寄放合并成账号共用的一份（世界启动之前做；可重复执行，做过的不会再动）
-	if err := world.MigrateStash(context.Background(), db, log); err != nil {
-		log.Error("合并随身寄放失败", "err", err)
-		os.Exit(1)
+	if !usePostgres {
+		if err := world.MigrateExp(context.Background(), db, game, log); err != nil { log.Error("换算经验存档失败", "err", err); os.Exit(1) }
+		if err := world.MigrateStash(context.Background(), db, log); err != nil { log.Error("合并随身寄放失败", "err", err); os.Exit(1) }
 	}
 
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
@@ -141,7 +141,7 @@ func main() {
 		}
 	}
 	mux.Handle("/ws", &server.Server{Lines: lines, Store: db, Log: log, Origins: cfg.Origins, MaxChars: cfg.MaxChars, GMs: gms})
-	startHourlyAutoBackup(ctx, cfg.DB, db, lines, log)
+	if !usePostgres { startHourlyAutoBackup(ctx, cfg.DB, db, lines, log) }
 
 	mux.Handle("/assets/", gzipped(http.StripPrefix("/assets/", http.FileServer(noListing{http.Dir(cfg.Assets)}))))
 	// 客户端页面与脚本要求每次校验（no-cache），改完代码刷新即生效；资源文件不变，交给浏览器缓存
