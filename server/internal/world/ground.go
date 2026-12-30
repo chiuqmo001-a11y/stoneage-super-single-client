@@ -14,7 +14,7 @@ import (
 // 丢东西不在自己脚下：道具从面前那格起顺时针找第一格能走、没有道具与石币的；石币先面前、再脚下、再顺时针，同一格的石币合起来；
 // 宠物先面前、再脚下、再顺时针，找没有任何东西的格子，都没有就放在脚下。
 // 捡东西（右键点身边一格，lssproto_PI_recv）先看面前那格、再看脚下，每次只捡一样。setup.cf 的 ITEMUP=1：道具谁都能捡；
-// PETUP=0：宠物只有丢的人能捡回来。放在地上的时间：道具 Itemdeletetime 20 秒、石币 Golddeletetime 1800 秒、宠物 Petdeletetime 30 秒，
+// 宠物与道具一样，任何玩家都可以拾取。放在地上的时间：道具 Itemdeletetime 20 秒、石币 Golddeletetime 1800 秒、宠物 Petdeletetime 30 秒，
 // 到了就消失（原版在附近有人动作时才检查，这里每 5 秒检查一次）；服务端重开时地上的东西都没了（原版也不存）。
 // 原版这台服务端缺 data/ablua/freedrop.lua，FreeDropItem 永远成立，丢道具一律跳出"特殊物品"的确认后直接消失；
 // 这里照它本来的设计把道具放到地上（名字以 * 开头的道具才直接消失）。
@@ -33,7 +33,7 @@ type ground struct {
 	item    *Item
 	gold    int
 	pet     *Pet
-	owner   int64 // 丢的人（宠物只有他能捡）
+	owner   int64 // 丢弃者（保留来源记录，不限制其他玩家拾取）
 	putTime time.Time
 	follow  bool // 溜宠：跟着主人走、不会因为放太久消失（CHAR_PETFOLLOW_NOW，petfollow.go）
 	steps   int  // 溜宠跟着走了几步（CHAR_WORKPETFOLLOWCOUNT）
@@ -404,8 +404,6 @@ func (w *World) pickOne(e *entity, o *entity) bool {
 			switch {
 			case p.Level-e.char.Level > 20 && e.char.Trans <= 0:
 				w.sysMsg(e, "无法照顾该宠物。", colorWhite)
-			case g.owner != e.char.ID:
-				w.sysMsg(e, "无法拾获该宠物。", colorWhite)
 			default:
 				w.pickupFollowPet(e, o)
 			}
@@ -417,8 +415,6 @@ func (w *World) pickOne(e *entity, o *entity) bool {
 			w.sysMsg(e, "宠物数已满。", colorWhite)
 		case p.Level-e.char.Level > 20 && e.char.Trans <= 0:
 			w.sysMsg(e, "无法照顾该宠物。", colorWhite)
-		case g.owner != e.char.ID: // PETUP=0：主人的帐号与角色名都要相同
-			w.sysMsg(e, "无法拾获该宠物。", colorWhite)
 		default:
 			e.pets.Pets[slot] = p
 			w.removeGround(o)
