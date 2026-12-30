@@ -230,7 +230,8 @@ export class FieldPanel {
   /** 合成的钮：画在 2D 覆盖层（ui.pic），热区与悬停框照 ui.image 的样子（图外围 2 像素闪框） */
   private extraBtn(pics: [HTMLCanvasElement, HTMLCanvasElement], x: number, y: number, id: string): boolean {
     const ui = this.host.ui, [up, down] = pics, w = up.width, h = up.height;
-    ui.hitBox(x - 2, y - 2, x + w + 2, y + h + 2, id); // 悬停时在图外围 2 像素画闪框（同 ui.image），也算可点的钮（点击声）
+    // 手机触控热区加高，横向不扩张，避免相邻功能钮互相覆盖。
+    ui.hitBox(x - 2, y - 7, x + w + 2, y + h + 7, id);
     ui.pic(ui.mouse.down && ui.hovered(id) ? down : up, x, y);
     return ui.clicked(id);
   }
@@ -255,7 +256,13 @@ export class FieldPanel {
     const tip = (id: string, text: string) => { if (ui.hovered(id)) ui.bottomLine = text; };
     const btn = (img: number, x: number, y: number, id: string, pressed = img + 1) => {
       const down = ui.mouse.down && ui.hovered(id);
-      ui.image(down ? pressed : img, x, y, id);
+      // 保留原图尺寸与横向间距，只扩大上下触控范围，避免左上密集按钮互相重叠。
+      const idx = ui.assets.tile(down ? pressed : img);
+      if (idx !== undefined) {
+        const e = ui.assets.image(idx);
+        if (e) ui.hitBox(x - 2, y - 7, x + e.w + 2, y + e.h + 7, id);
+      }
+      ui.image(down ? pressed : img, x, y);
       return ui.clicked(id);
     };
     if (btn(CG.MENU, 52, 28, "fp-menu")) this.toggleEtc(); // 原版：MENU 钮打开游戏设定
