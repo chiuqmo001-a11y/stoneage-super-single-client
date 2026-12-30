@@ -246,6 +246,8 @@ export class FieldPanel {
       b.addEventListener("click", action);
       return b;
     };
+    // 原本 SYSTEM 選單入口也移到畫布外，置於快捷功能展開鍵上方。
+    root.append(makeButton("系統", "開啟原本 SYSTEM 選單", () => this.host.system()));
     const launcher = makeButton("功能", "展開快捷功能", () => {
       this.quickToolbarOpen = !this.quickToolbarOpen;
       this.updateQuickToolbar();
@@ -295,9 +297,9 @@ export class FieldPanel {
     root.style.right = "4px";
     root.style.top = `${Math.max(6, Math.min(r.top + 6, window.innerHeight - Math.min(window.innerHeight * .78, 520) - 6))}px`;
     const buttons = Array.from(root.querySelectorAll("button")) as HTMLButtonElement[];
-    buttons[0].textContent = this.quickToolbarOpen ? "收合" : "功能";
-    buttons[0].title = this.quickToolbarOpen ? "收合快捷功能" : "展開快捷功能";
-    for (let i = 1; i < buttons.length; i++) {
+    buttons[1].textContent = this.quickToolbarOpen ? "收合" : "功能";
+    buttons[1].title = this.quickToolbarOpen ? "收合快捷功能" : "展開快捷功能";
+    for (let i = 2; i < buttons.length; i++) {
       buttons[i].style.display = this.quickToolbarOpen ? "block" : "none";
       buttons[i].style.minHeight = narrow ? "27px" : "31px";
       buttons[i].style.fontSize = narrow ? "12px" : "13px";
