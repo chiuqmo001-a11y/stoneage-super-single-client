@@ -116,7 +116,18 @@ export class Assets {
     const shift = this.manifest.chunkShift, c = id >>> shift;
     if (this.index) {
       const ch = this.imgChunks.get(c), i = id - (c << shift);
-      if (!ch || i < 0 || i >= ch[1]) return null;
+      if (!ch || i < 0 || i >= ch[1]) {
+        // 新增资源若尚未重新打包进 index.bin.gz，仍可从对应 JSON 图像块读取。
+        let chunk = this.chunks.get(c);
+        if (chunk === undefined) {
+          this.chunks.set(c, null);
+          this.load(fetch(`${this.root}images/${String(c).padStart(4, "0")}.json`).then((r) => r.json()).then((j) => { this.chunks.set(c, j.img); }));
+          return null;
+        }
+        if (chunk === null) return null;
+        const e = chunk[i];
+        return e ? { set: e[0], page: e[1], x: e[2], y: e[3], w: e[4], h: e[5], ox: e[6], oy: e[7] } : null;
+      }
       const v = this.index, o = ch[0] + i * 16;
       if (v.getUint8(o) === 255) return null;
       return { set: v.getUint8(o), page: v.getInt16(o + 2, true), x: v.getInt16(o + 4, true), y: v.getInt16(o + 6, true),
@@ -213,7 +224,15 @@ export class Assets {
     if (a !== undefined) return a;
     if (this.index) {
       const o = this.animAt.get(id);
-      const def = o === undefined ? null : this.decodeAnim(o);
+      if (o === undefined) {
+        // 新增动画若尚未重新打包进 index.bin.gz，回退读取独立动画 JSON。
+        this.load(fetch(`${this.root}anim/${id}.json`).then((r) => r.json()).then((j: AnimDef) => {
+          this.anims.set(id, j);
+          for (const p of j.pages) { const [s, n] = p.split("/"); this.page(SETS.indexOf(s), Number(n)); }
+        }));
+        return null;
+      }
+      const def = this.decodeAnim(o);
       this.anims.set(id, def);
       if (def) for (const p of def.pages) { const [s, n] = p.split("/"); this.page(SETS.indexOf(s), Number(n)); }
       return def;
