@@ -1207,6 +1207,8 @@ class FieldScreen implements Screen {
       if (ui.hovered("chat-down")) ui.bottomLine = `聊天信息下拉，当前聊天信息位置 ${chatLog.length - chatScroll}`;
       if (ui.hovered("chat-reset")) ui.bottomLine = "聊天信息正常显示";
     }
+    // Mobile chat entry: open the existing HTML input and bring up the device keyboard.
+    if (!this.input && !this.chatWnd && ui.textButton(700, 554, "[聊天]", FONT.YELLOW, "chat-open")) this.openChatInput();
     if (this.input) {
       ui.box(4, 550, 680, 574, "rgba(0,0,0,0.55)", true);
       // 频道：附近 → 队伍（组队时，CHAT_MODE）→ 家族（有家族时，TalkMode 3 的 /FM）→ 世界
