@@ -1926,7 +1926,7 @@ export class AssaPanel {
   private mapView = { s: 1, ox: 0, oy: 0, floor: -1 };
   private mapBase: { key: string; at: number; cv: HTMLCanvasElement | null } = { key: "", at: 0, cv: null };
   /** 整层资料补要的进度：还缺资料的块、已经要过几轮 */
-  private mapLoad = { floor: -1, queue: [] as [number, number, number, number][], rounds: 0, total: 0, rescanAt: 0 };
+  private mapLoad = { floor: -1, queue: [] as [number, number, number, number][], rounds: 0, total: 0, rescanAt: 0, scanAt: 0, scanQueue: [] as [number, number, number, number][] };
 
   private renderMap() {
     const box = document.createElement("div");
@@ -1989,31 +1989,40 @@ export class AssaPanel {
   private pumpMapLoad(m: AssaFloorMap) {
     const L = this.mapLoad;
     const now = Date.now();
-    if (L.floor !== m.floor) { L.floor = m.floor; L.queue = []; L.rounds = 0; L.total = 0; L.rescanAt = 0; }
-    const scan = () => {
-      const q: [number, number, number, number][] = [];
-      for (let by = 0; by < m.h; by += 64) {
-        for (let bx = 0; bx < m.w; bx += 64) {
-          const ex = Math.min(m.w, bx + 64), ey = Math.min(m.h, by + 64);
-          let miss = false;
-          for (let y = by; y < ey && !miss; y++) for (let x = bx; x < ex; x++) if (!m.walk[y * m.w + x]) { miss = true; break; }
-          if (miss) q.push([bx, by, ex, ey]);
+    if (L.floor !== m.floor) {
+      L.floor = m.floor; L.queue = []; L.rounds = 0; L.total = 0; L.rescanAt = 0;
+      L.scanAt = 0; L.scanQueue = [];
+    }
+    // 不在打开地图页时一次扫完整层：每 0.5 秒最多检查 4 个 64×64 区块，
+    // 避免大地图在 iPhone 主线程同步遍历数百万格而冻结整个画面。
+    const cols = Math.ceil(m.w / 64), rows = Math.ceil(m.h / 64), chunkCount = cols * rows;
+    if (L.rounds === 0) { L.queue = []; L.scanQueue = []; L.scanAt = 0; L.total = 0; L.rounds = 1; L.rescanAt = 0; }
+    if (L.scanAt >= 0) {
+      for (let n = 0; n < 4 && L.scanAt < chunkCount; n++, L.scanAt++) {
+        const bx = (L.scanAt % cols) * 64, by = Math.floor(L.scanAt / cols) * 64;
+        const ex = Math.min(m.w, bx + 64), ey = Math.min(m.h, by + 64);
+        let miss = false;
+        for (let y = by; y < ey && !miss; y++) {
+          const start = y * m.w + bx;
+          for (let x = 0; x < ex - bx; x++) if (!m.walk[start + x]) { miss = true; break; }
         }
+        if (miss) L.scanQueue.push([bx, by, ex, ey]);
       }
-      return q;
-    };
-    if (L.rounds === 0) { L.queue = scan(); L.total = L.queue.length; L.rounds = 1; L.rescanAt = 0; }
-    for (let i = 0; i < 12 && L.queue.length; i++) {
+      if (L.scanAt >= chunkCount) {
+        L.queue = L.scanQueue; L.total += L.queue.length;
+        L.scanQueue = []; L.scanAt = -1;
+      }
+    }
+    // 每半秒最多发 2 个区块请求，避免短时间大量 MapData 回包占满主线程。
+    for (let i = 0; i < 2 && L.queue.length; i++) {
       const [x1, y1, x2, y2] = L.queue.shift()!;
       this.host.mapReq?.(m.floor, x1, y1, x2, y2);
     }
-    // 队列放完 3 秒后再点一次名：还缺的（请求丢了）补要，最多 3 轮
-    if (!L.queue.length && L.rounds < 4) {
+    // 队列放完 3 秒后分批复查缺块，最多补查 3 轮。
+    if (!L.queue.length && L.scanAt < 0 && L.rounds < 4) {
       if (!L.rescanAt) L.rescanAt = now + 3000;
       else if (now >= L.rescanAt) {
-        const q = scan();
-        L.rescanAt = 0;
-        if (q.length) { L.queue = q; L.total += q.length; L.rounds++; } else L.rounds = 9;
+        L.scanAt = 0; L.scanQueue = []; L.rescanAt = 0; L.rounds++;
       }
     }
   }
@@ -2069,8 +2078,6 @@ export class AssaPanel {
     const cv = document.createElement("canvas");
     cv.width = cw; cv.height = ch;
     const g = cv.getContext("2d")!;
-    const img = g.createImageData(cw, ch);
-    const px = img.data;
     const bw = Math.max(1, Math.round(s * 2)), bh = Math.max(1, Math.round(s * 1.5));
     const tc = this.host.tileColor;
     const cache = new Map<number, [number, number, number] | null>();
@@ -2094,15 +2101,12 @@ export class AssaPanel {
           if (!walkable) { r0 *= 0.55; g0 *= 0.55; b0 *= 0.55; }
         }
         const cx = Math.round(ox + (x + y) * s - bw / 2), cy = Math.round(oy + (y - x) * 0.75 * s - bh / 2);
-        for (let yy = Math.max(0, cy); yy < Math.min(ch, cy + bh); yy++) {
-          for (let xx = Math.max(0, cx); xx < Math.min(cw, cx + bw); xx++) {
-            const i = (yy * cw + xx) * 4;
-            px[i] = r0; px[i + 1] = g0; px[i + 2] = b0; px[i + 3] = 255;
-          }
+        if (cx < cw && cy < ch && cx + bw > 0 && cy + bh > 0) {
+          g.fillStyle = `rgb(${Math.round(r0)},${Math.round(g0)},${Math.round(b0)})`;
+          g.fillRect(cx, cy, bw, bh);
         }
       }
     }
-    g.putImageData(img, 0, 0);
     return cv;
   }
 
