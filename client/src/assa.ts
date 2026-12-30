@@ -2113,7 +2113,7 @@ export class AssaPanel {
       }
       if (index < total) setTimeout(drawChunk, 0);
     };
-    drawChunk();
+    setTimeout(drawChunk, 0); // 等 mapBase.cv 指向这张画布后再开始，避免旧任务误判为过期
     return cv;
   }
 
