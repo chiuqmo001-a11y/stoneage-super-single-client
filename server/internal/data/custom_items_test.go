@@ -4,9 +4,9 @@ import "testing"
 
 func TestApplyCustomItems(t *testing.T) {
 	items := map[int]*ItemDef{
-		1: {ID: 1, Name: "合成弓15", Type: ItemBow, Image: 115},
-		2: {ID: 2, Name: "合成护身符9", Type: ItemAmulet, Image: 209},
-		3: {ID: 3, Name: "合成铠10", Type: ItemArmour, Image: 310},
+		1: {ID: 1, Name: "合成弓箭 15", Type: ItemBow, Image: 115},
+		2: {ID: 2, Name: "合成护身符", Type: ItemAmulet, Image: 209},
+		3: {ID: 3, Name: "合成铠 10", Type: ItemArmour, Image: 310},
 	}
 	if err := ApplyCustomItems(items); err != nil {
 		t.Fatal(err)
@@ -27,7 +27,7 @@ func TestApplyCustomItems(t *testing.T) {
 	if armour.Mods[ModHP] != [2]int{999, 999} || armour.MagicID != 25 || armour.MagicMP != 0 {
 		t.Fatal("custom armour stats or skill are incorrect")
 	}
-	if items[1].Name != "合成弓15" || items[2].Name != "合成护身符9" || items[3].Name != "合成铠10" {
+	if items[1].Name != "合成弓箭 15" || items[2].Name != "合成护身符" || items[3].Name != "合成铠 10" {
 		t.Fatal("original equipment was modified")
 	}
 }
