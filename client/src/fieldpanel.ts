@@ -250,7 +250,7 @@ export class FieldPanel {
     const systemButton = makeButton("系統", "開啟原本 SYSTEM 選單", () => this.host.system());
     systemButton.id = "sa-system-shortcut";
     Object.assign(systemButton.style, {
-      position: "fixed", zIndex: "10000", right: "4px", width: "76px",
+      position: "fixed", zIndex: "10000", left: "4px", width: "76px",
       minWidth: "76px", height: "36px", minHeight: "36px",
       boxSizing: "border-box", fontSize: "14px",
       background: "linear-gradient(#665334,#352719)",
@@ -300,11 +300,11 @@ export class FieldPanel {
     const canvas = document.getElementById("view") as HTMLCanvasElement | null;
     if (!root || !canvas) return;
     const r = canvas.getBoundingClientRect();
-    const outside = Math.max(0, window.innerWidth - r.right);
+    const outside = Math.max(0, r.left);
     const narrow = outside < 145;
     const width = Math.max(76, Math.min(176, outside - 6));
     root.style.width = `${width}px`;
-    root.style.right = "4px";
+    root.style.left = "4px";
     const top = Math.max(6, Math.min(r.top + 6, window.innerHeight - Math.min(window.innerHeight * .78, 520) - 6));
     root.style.top = `${top + 42}px`;
     const systemButton = document.getElementById("sa-system-shortcut") as HTMLButtonElement | null;
