@@ -18,6 +18,11 @@ func TestApplyCustomItems(t *testing.T) {
 	if bow.Image != 115 || amulet.Image != 209 || armour.Image != 310 {
 		t.Fatal("custom item appearance did not preserve source image")
 	}
+	for _, item := range []*ItemDef{bow, amulet, armour} {
+		if item.Level != 0 || item.NeedStr != 0 || item.NeedDex != 0 || item.NeedTrans != 0 || item.NeedProfession != 0 {
+			t.Fatalf("custom item %d still has an equipment requirement", item.ID)
+		}
+	}
 	if bow.Mods[ModAtk] != [2]int{999, 999} || bow.Mods[ModQuick] != [2]int{999, 999} || bow.MagicID != 139 || bow.MagicMP != 0 {
 		t.Fatal("custom bow stats or skill are incorrect")
 	}
