@@ -36,7 +36,7 @@ func findOriginalItem(items map[int]*ItemDef, names ...string) *ItemDef {
 // ApplyCustomItems clones the original appearance and replaces only the
 // requested custom stats/skills. Original item definitions remain untouched.
 func ApplyCustomItems(items map[int]*ItemDef) error {
-	bow := findOriginalItem(items, "合成弓15", "合成弓 15", "合成弓箭15", "合成弓箭 15")
+	bow := findOriginalItem(items, "合成爪15", "合成爪 15")
 	amulet := findOriginalItem(items, "合成护身符9", "合成護身符9", "合成护身符 9", "合成護身符 9", "合成护身符", "合成護身符")
 	armour := findOriginalItem(items, "合成铠10", "合成鎧10", "合成铠 10", "合成鎧 10")
 	if bow == nil || amulet == nil || armour == nil {
@@ -52,7 +52,7 @@ func ApplyCustomItems(items map[int]*ItemDef) error {
 		return &d
 	}
 
-	poison := clone(bow, CustomPoisonBowID, "合成弓・毒雾改造型", "攻击+999 敏捷+999；毒雾精灵Lv5（不扣气力）")
+	poison := clone(bow, CustomPoisonBowID, "合成爪・毒雾改造型", "攻击+999 敏捷+999；毒雾精灵Lv5（不扣气力）")
 	poison.Mods[ModAtk] = [2]int{999, 999}
 	poison.Mods[ModQuick] = [2]int{999, 999}
 	poison.MagicID, poison.MagicMP = 139, 0
