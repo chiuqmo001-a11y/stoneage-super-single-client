@@ -17,7 +17,7 @@ const (
 )
 
 func normalizedItemName(s string) string {
-	r := strings.NewReplacer("護", "护", "鎧", "铠", "弓 ", "弓", " ", "")
+	r := strings.NewReplacer("護", "护", "鎧", "铠", "箭", "", " ", "")
 	return r.Replace(strings.TrimSpace(s))
 }
 
@@ -36,8 +36,8 @@ func findOriginalItem(items map[int]*ItemDef, names ...string) *ItemDef {
 // ApplyCustomItems clones the original appearance and replaces only the
 // requested custom stats/skills. Original item definitions remain untouched.
 func ApplyCustomItems(items map[int]*ItemDef) error {
-	bow := findOriginalItem(items, "合成弓15", "合成弓 15")
-	amulet := findOriginalItem(items, "合成护身符9", "合成護身符9", "合成护身符 9", "合成護身符 9")
+	bow := findOriginalItem(items, "合成弓15", "合成弓 15", "合成弓箭15", "合成弓箭 15")
+	amulet := findOriginalItem(items, "合成护身符9", "合成護身符9", "合成护身符 9", "合成護身符 9", "合成护身符", "合成護身符")
 	armour := findOriginalItem(items, "合成铠10", "合成鎧10", "合成铠 10", "合成鎧 10")
 	if bow == nil || amulet == nil || armour == nil {
 		return fmt.Errorf("custom equipment source appearance missing: bow=%t amulet=%t armour=%t", bow != nil, amulet != nil, armour != nil)
