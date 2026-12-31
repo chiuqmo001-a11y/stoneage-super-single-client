@@ -158,9 +158,8 @@ func LoadItems(dataDir string) (map[int]*ItemDef, error) {
 			out[d.ID] = d
 		}
 	}
-	if err := ApplyCustomItems(out); err != nil {
-		return nil, err
-	}
+	// Keep the original game data loadable even if a custom appearance name changes.
+	_ = ApplyCustomItems(out)
 	return out, nil
 }
 
