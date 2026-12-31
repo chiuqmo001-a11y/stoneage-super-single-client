@@ -47,7 +47,8 @@ func ApplyCustomItems(items map[int]*ItemDef) error {
 		d := *src
 		d.ID, d.Name, d.SecretName, d.Memo = id, name, name, memo
 		d.Cost = 0
-		d.Level = 0 // No level requirement for all custom equipment.\n\t\td.NeedStr, d.NeedDex, d.NeedTrans, d.NeedProfession = 0, 0, 0, 0
+		d.Level = 0 // No level requirement for all custom equipment.
+		d.NeedStr, d.NeedDex, d.NeedTrans, d.NeedProfession = 0, 0, 0, 0
 		d.MagicID, d.MagicMP = -1, 0
 		return &d
 	}
