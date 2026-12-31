@@ -4,7 +4,7 @@ import "testing"
 
 func TestApplyCustomItems(t *testing.T) {
 	items := map[int]*ItemDef{
-		1: {ID: 1, Name: "合成爪 15", Type: ItemBow, Image: 115},
+		1: {ID: 1, Name: "合成爪 15", Type: ItemFist, Image: 115},
 		2: {ID: 2, Name: "合成护身符", Type: ItemAmulet, Image: 209},
 		3: {ID: 3, Name: "合成铠 10", Type: ItemArmour, Image: 310},
 	}
