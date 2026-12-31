@@ -19,5 +19,7 @@ jobs:
       - uses: actions/upload-artifact@v4
         with:
           name: salinthes-source-stand
-          path: salinthes_source_stand.png
+          path: |
+            salinthes_source_stand.png
+            salinthes_source_frames/
           retention-days: 7
