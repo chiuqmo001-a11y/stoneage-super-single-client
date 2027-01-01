@@ -39,6 +39,9 @@ export class Assets {
     this.renderer = renderer;
   }
 
+  /** 加载独立 RGBA 图片（例如登录画面自定义底图），不影响原版图集索引。 */
+  loadExternalTexture(url: string) { return this.renderer.loadTexture(url, false); }
+
   /** 启动时：manifest、地图图号表、调色板、二进制索引（progress 是 0..1 的下载进度） */
   async init(progress: (p: number) => void = () => {}) {
     this.manifest = await (await fetch(this.root + "manifest.json")).json();
