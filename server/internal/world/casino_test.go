@@ -990,8 +990,12 @@ func TestCasinoLogoutForfeitsStake(t *testing.T) {
 	if stakeExists || markerExists || markExists {
 		t.Fatalf("登出後舊押注必須清除：stake=%v markers=%v markOf=%v", stakeExists, markerExists, markExists)
 	}
-	if got := w.testPoints(id); got != 8 {
-		t.Fatalf("登出作廢押注不應退回已扣積分，實際 %d", got)
+	v, err := w.db.GetKV(context.Background(), casinoKVPrefix+strconv.Itoa(id))
+	if err != nil {
+		t.Fatalf("讀取登出後保存的游樂場積分失敗：%v", err)
+	}
+	if got, err := strconv.Atoi(v); err != nil || got != 8 {
+		t.Fatalf("登出作廢押注不應退回已扣積分，實際 %q（解析錯誤：%v）", v, err)
 	}
 }
 
