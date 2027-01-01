@@ -97,7 +97,7 @@ func (w *World) newRace(now time.Time) *raceGame {
 	}
 	g := &raceGame{master: ms[0], states: [3]string{"良好", "良好", "良好"}, winner: -1}
 	copy(g.pets[:], pets[:3])
-	w.raceReset(g, now, false)
+	w.raceReset(g, now, true)
 	return g
 }
 
