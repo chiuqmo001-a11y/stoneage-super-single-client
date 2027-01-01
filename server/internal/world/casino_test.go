@@ -911,6 +911,57 @@ func TestLotteryTicketPrice(t *testing.T) {
 
 // 押注期间可以把自己押的彩卷捡回来，退回扣的积分；停止下注后就捡不回来。
 // 登出時未結算的押注作废；積分不退、地上彩卷清除，避免重登領取舊局獎金。
+// 競速場結算只支付當下仍在 7005 的玩家；離場者作廢，開獎前返回者仍可領獎。
+func TestRaceStakeFloorEligibilityAtSettlement(t *testing.T) {
+	for _, tc := range []struct {
+		name       string
+		returnBeforeSettle bool
+		wantPoints int
+	}{
+		{name: "離場後不領獎", returnBeforeSettle: false, wantPoints: 8},
+		{name: "開獎前返回可領獎", returnBeforeSettle: true, wantPoints: 12},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			w, _, _ := setup(t)
+			down := moveDir(0, 1)
+			id, cl := casinoPlayer(t, w, "race-floor-"+tc.name, casinoFloorRace, 22, 20, down, 1)
+			w.Do(func() {
+				w.casino().open[casinoFloorRace] = true
+				w.setGamblePoints(w.players[id], 10)
+			})
+			w.ItemDrop(id, ticketSlot(w, id))
+			cl.take()
+			if got := w.testPoints(id); got != 8 {
+				t.Fatalf("下注後應扣 2 分，實際 %d", got)
+			}
+			w.Do(func() {
+				p := w.players[id]
+				w.placeOnFloor(p, gambleBankFloor, 8, 70, down)
+				if tc.returnBeforeSettle {
+					w.placeOnFloor(p, casinoFloorRace, 22, 20, down)
+				}
+				masters := w.casinoFindNPC(casinoFloorRace, "PetRaceMaster")
+				if len(masters) == 0 {
+					t.Fatal("競速場缺少主持人 NPC")
+				}
+				w.casinoPay(casinoFloorRace, masters[0], petRace1)
+			})
+			if got := w.testPoints(id); got != tc.wantPoints {
+				t.Fatalf("結算後積分應為 %d，實際 %d", tc.wantPoints, got)
+			}
+			var stakeExists, markerExists bool
+			w.Do(func() {
+				st := w.casino()
+				stakeExists = st.stakes[id] != nil
+				markerExists = len(st.markers[casinoFloorRace]) != 0
+			})
+			if stakeExists || markerExists {
+				t.Fatalf("結算後下注與地上標記應清空：stake=%v markers=%v", stakeExists, markerExists)
+			}
+		})
+	}
+}
+
 func TestCasinoLogoutForfeitsStake(t *testing.T) {
 	w, _, _ := setup(t)
 	down := moveDir(0, 1)
