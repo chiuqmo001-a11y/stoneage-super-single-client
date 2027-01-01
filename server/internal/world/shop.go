@@ -346,14 +346,22 @@ func (w *World) shopBuy(p, n *entity, sel string) bool {
 	if idx < 1 || idx > len(goods) || count <= 0 {
 		return false
 	}
-	free := 0
-	for i := data.EquipSlots; i < data.ItemSlots; i++ {
-		if p.inv[i] == nil {
-			free++
+	g := goods[idx-1]
+	// 购买数量按可容纳的总数量计算：已有同种堆叠的剩余空间也能放货，不只看空格数。
+	capacity := 0
+	if g.def.MaxPile > 1 {
+		for i := data.EquipSlots; i < data.ItemSlots; i++ {
+			if it := p.inv[i]; it != nil && it.ID == g.def.ID && it.Refine == 0 {
+				capacity += max(0, g.def.MaxPile-it.count())
+			}
 		}
 	}
-	count = min(count, free)
-	g := goods[idx-1]
+	for i := data.EquipSlots; i < data.ItemSlots; i++ {
+		if p.inv[i] == nil {
+			if g.def.MaxPile > 1 { capacity += g.def.MaxPile } else { capacity++ }
+		}
+	}
+	count = min(count, capacity)
 	total, fame := g.price*count, max(0, g.fame)*count
 	if count == 0 || p.char.Gold < total || p.char.Fame < fame {
 		return false
