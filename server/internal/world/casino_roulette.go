@@ -194,6 +194,7 @@ type rouletteGame struct {
 	warned      bool
 	route       [][2]int // 要依序走到的角（第一个是出发的角）
 	wp, left    int
+	nextStep    time.Time // 原版扑满乌力每 50ms 移动一步
 }
 
 func (w *World) newRoulette(now time.Time) *rouletteGame {
@@ -252,9 +253,12 @@ func (w *World) rouletteTick(g *rouletteGame, now time.Time) {
 		if now.Sub(g.at) >= rouletteStandby {
 			w.rouletteStart(g)
 			w.casinoSay(fl, g.master, "扑满乌力出发了！", colorYellow)
-			g.phase, g.at = 2, now
+			g.phase, g.at, g.nextStep = 2, now, now.Add(50*time.Millisecond)
 		}
 	case 2:
+		if now.Before(g.nextStep) {
+			return
+		}
 		pig := g.pig
 		t := g.route[g.wp]
 		if pig.x == t[0] && pig.y == t[1] { // 到了这个角：换下一个角（这一圈不走）
@@ -272,6 +276,7 @@ func (w *World) rouletteTick(g *rouletteGame, now time.Time) {
 		}
 		g.left--
 		w.casinoStep(pig, t[0], t[1])
+		g.nextStep = now.Add(50 * time.Millisecond)
 	case 3:
 		if now.Sub(g.at) >= rouletteSettleWait {
 			w.rouletteSettle(g, g.pig.x, g.pig.y)
