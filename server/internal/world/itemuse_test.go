@@ -73,6 +73,18 @@ func TestFoodItemStacksTo999(t *testing.T) {
 		if total != 1005 || stacks != 2 {
 			t.Fatalf("总数量应为 1005、分成两堆：total=%d stacks=%d", total, stacks)
 		}
+		// 背包没有空格且所有同种堆叠已满时，新增失败不得吞掉道具或改动原堆叠。
+		for slot := data.EquipSlots; slot < data.ItemSlots; slot++ {
+			if e.inv[slot] == nil { e.inv[slot] = &Item{ID: def.ID + 1, Pile: 1} }
+		}
+		if w.addItem(e.inv, &Item{ID: def.ID, Pile: 1}) != -1 {
+			t.Fatal("没有容量时应拒绝新增")
+		}
+		var after int
+		for slot := data.EquipSlots; slot < data.ItemSlots; slot++ {
+			if it := e.inv[slot]; it != nil && it.ID == def.ID { after += it.count() }
+		}
+		if after != total { t.Fatalf("新增失败不可改变原数量：before=%d after=%d", total, after) }
 	})
 }
 
