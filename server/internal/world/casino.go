@@ -19,9 +19,9 @@ import (
 //   - 每局每人最多押 5 张；丢下去的同时先扣该格的积分（轮盘、十八豆 1 分，竞速 2 分），积分可以暂时变成负的。
 //   - 开奖时：轮盘中了加「赔的分 + 1」（把押的那 1 分还回来），竞速与十八豆中了加「押的分 × 2」；没中不再扣。
 //     最后积分最低 0（所以积分 0 的人押注只赌彩卷），轮盘最高 10000（gamblemaster.c），竞速与十八豆最高 1000000（MAXACCUMULATION）。
-//   - 押着的彩卷放在格子上，开奖后收走；开奖时人不在这一层（离开房间、登出）押注作废、积分不还。
+//   - 押着的彩卷放在格子上，开奖后收走；开奖时人不在这一层，押注作废、积分不还。
+//   - 押注期间可以捡回自己放的彩卷，退回该张扣掉的积分；停止下注后不可取回。
 //   - 积分存在角色身上（原版 CHAR_GAMBLENUM），单机存 KV ps_gamble:<角色ID>。
-// 原版押注期间可以把自己押的彩卷捡回来（退积分）；这里押着的彩卷是不能捡的摆设（ground.go 只在丢道具处加了钩子），押了就不能反悔。
 
 const (
 	casinoTicketID    = 20121 // CASINOTOKENID
@@ -177,7 +177,8 @@ func (w *World) casinoDrop(e *entity, slot int) bool {
 	st := w.casino()
 	id := int(e.char.ID)
 	sk := st.stakes[id]
-	if sk != nil && sk.floor != e.floor { // 别的房间押的：离开那个房间就作废了
+	if sk != nil && sk.floor != e.floor { // 同一角色切换赌场：旧房间的押注作废，不留可拾回的孤儿彩卷
+		w.casinoDiscardStakes(id, sk.floor)
 		delete(st.stakes, id)
 		sk = nil
 	}
@@ -222,6 +223,27 @@ func (w *World) casinoDrop(e *entity, slot int) bool {
 	w.sysMsg(e, fmt.Sprintf("你在 %s 下注了一张彩券", spot.label), colorYellow)
 	w.itemsChanged(e)
 	return true
+}
+
+// casinoDiscardStakes 移除指定玩家在某一层的所有押注彩卷；切换赌场使押注作废时调用。
+func (w *World) casinoDiscardStakes(owner, fl int) {
+	st := w.casino()
+	list := st.markers[fl]
+	kept := list[:0]
+	for _, mk := range list {
+		info, ok := st.markOf[mk.id]
+		if ok && info.owner == owner {
+			w.removeFromFloor(mk)
+			delete(st.markOf, mk.id)
+			continue
+		}
+		kept = append(kept, mk)
+	}
+	if len(kept) == 0 {
+		delete(st.markers, fl)
+	} else {
+		st.markers[fl] = kept
+	}
 }
 
 // casinoClearFloor 收走这一层格子上的彩卷（NPC_MAPCLEANGOLD / CasinoPay 的清除）。
