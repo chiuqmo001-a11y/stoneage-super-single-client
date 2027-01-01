@@ -115,12 +115,27 @@ func (w *World) newItem(def *data.ItemDef) *Item {
 func (w *World) addItem(inv *inventory, it *Item) int {
 	def := w.game.Items[it.ID]
 	if def != nil && def.MaxPile > 1 {
-		for i := data.EquipSlots; i < data.ItemSlots; i++ {
-			if x := inv[i]; x != nil && x.ID == it.ID && x.Refine == it.Refine && x.count()+it.count() <= def.MaxPile { // 精炼等级不同的不叠（带精炼的投掷类奖励）
-				x.Pile = x.count() + it.count()
-				return i
+		remaining := it.count()
+		first := -1
+		// 先填满所有相同道具的剩余容量；不要求原堆叠加起来一次就小于 999。
+		for i := data.EquipSlots; i < data.ItemSlots && remaining > 0; i++ {
+			x := inv[i]
+			if x == nil || x.ID != it.ID || x.Refine != it.Refine {
+				continue
+			}
+			if first < 0 {
+				first = i
+			}
+			n := min(def.MaxPile-x.count(), remaining)
+			if n > 0 {
+				x.Pile = x.count() + n
+				remaining -= n
 			}
 		}
+		if remaining == 0 {
+			return first
+		}
+		it.Pile = remaining
 	}
 	for i := data.EquipSlots; i < data.ItemSlots; i++ {
 		if inv[i] == nil {
