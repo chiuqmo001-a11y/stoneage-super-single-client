@@ -348,7 +348,7 @@ func (w *World) casinoFindNPC(fl int, fn string) []*entity {
 
 // ---------------- 时钟 ----------------
 
-// tickCasino 每 200 ms 一次（world.go 的 stayTick）：更新竞速与十八豆；轮盘由独立 50ms 时钟驱动。
+// tickCasino 每 200 ms 更新十八豆；轮盘与竞速分别由专用时钟驱动。
 func (w *World) tickCasino() {
 	st := w.casino()
 	if !st.inited {
@@ -358,12 +358,23 @@ func (w *World) tickCasino() {
 		st.race = w.newRace(now)
 		st.dice = w.newDice(now)
 	}
-	now := w.now()
-	if st.race != nil {
-		w.raceTick(st.race, now)
-	}
 	if st.dice != nil {
-		w.diceTick(st.dice, now)
+		w.diceTick(st.dice, w.now())
+	}
+}
+
+// tickRace 由 20ms 专用时钟驱动，宠物各自按原版 20–100ms 随机间隔移动。
+func (w *World) tickRace() {
+	st := w.casino()
+	if !st.inited {
+		st.inited = true
+		now := w.now()
+		st.roulette = w.newRoulette(now)
+		st.race = w.newRace(now)
+		st.dice = w.newDice(now)
+	}
+	if st.race != nil {
+		w.raceTick(st.race, w.now())
 	}
 }
 
