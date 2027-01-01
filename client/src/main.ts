@@ -873,34 +873,13 @@ function updateMobileStick() {
   const visible = navigator.maxTouchPoints > 0 && screen instanceof FieldScreen && !!field?.self && !battle && !modal && !typingInDom();
   mobileStick.style.display = visible ? "block" : "none";
   if (visible) {
-    const r = canvas.getBoundingClientRect();
-    const size = 124, gap = 8;
-    const leftSpace = r.left;
-    const rightSpace = window.innerWidth - r.right;
-    const belowSpace = window.innerHeight - r.bottom;
-    const aboveSpace = r.top;
-    // 搖桿必須放在遊戲畫布外的黑邊／留白區，不遮住地圖、聊天文字或人物。
-    if (leftSpace >= size + gap) {
-      mobileStick.style.left = `${Math.round(r.left - size - gap)}px`;
-      mobileStick.style.top = `${Math.round(Math.max(8, Math.min(window.innerHeight - size - 8, r.bottom - size - 8)))}px`;
-      mobileStick.style.display = "block";
-    } else if (rightSpace >= size + gap) {
-      mobileStick.style.left = `${Math.round(r.right + gap)}px`;
-      mobileStick.style.top = `${Math.round(Math.max(8, Math.min(window.innerHeight - size - 8, r.bottom - size - 8)))}px`;
-      mobileStick.style.display = "block";
-    } else if (belowSpace >= size + gap) {
-      mobileStick.style.left = `${Math.round(Math.max(8, Math.min(window.innerWidth - size - 8, r.left + (r.width - size) / 2)))}px`;
-      mobileStick.style.top = `${Math.round(r.bottom + gap)}px`;
-      mobileStick.style.display = "block";
-    } else if (aboveSpace >= size + gap) {
-      mobileStick.style.left = `${Math.round(Math.max(8, Math.min(window.innerWidth - size - 8, r.left + (r.width - size) / 2)))}px`;
-      mobileStick.style.top = `${Math.round(r.top - size - gap)}px`;
-      mobileStick.style.display = "block";
-    } else {
-      // 沒有任何畫布外空間時寧可隱藏，也不蓋住遊戲畫面。
-      mobileStick.style.display = "none";
-      if (stickPointer !== null) clearStick();
-    }
+    // 固定在手機螢幕左下角（而非畫布下方中央），方便單手操作。
+    // 使用 safe-area inset，避免被 iPhone 底部手勢區遮住。
+    mobileStick.style.left = "max(16px, env(safe-area-inset-left))";
+    mobileStick.style.right = "auto";
+    mobileStick.style.top = "auto";
+    mobileStick.style.bottom = "max(20px, calc(env(safe-area-inset-bottom) + 12px))";
+    mobileStick.style.display = "block";
   } else if (stickPointer !== null) clearStick();
 }
 addEventListener("resize", updateMobileStick);
