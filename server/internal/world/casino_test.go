@@ -128,6 +128,74 @@ func TestCasinoDropStake(t *testing.T) {
 }
 
 // 轮盘赛道 42 格、押注格的数目，与各种开奖的赔付。
+func TestRaceAndDiceBetSpotCoordinates(t *testing.T) {
+	// 与原版 char_item.c 的 casinomap 逐格核对：竞速场 21 格、十八豆 30 格。
+	want := map[int]map[[2]int]casinoSpot{
+		casinoFloorRace: {},
+		casinoFloorDice: {},
+	}
+	for x := 22; x <= 28; x++ {
+		want[casinoFloorRace][[2]int{x, 21}] = casinoSpot{typ: petRace1, label: "竞速场－宠物１", acc: 2}
+		want[casinoFloorRace][[2]int{x, 24}] = casinoSpot{typ: petRace2, label: "竞速场－宠物２", acc: 2}
+		want[casinoFloorRace][[2]int{x, 27}] = casinoSpot{typ: petRace3, label: "竞速场－宠物３", acc: 2}
+	}
+	for y := 13; y <= 15; y++ {
+		for x := 13; x <= 17; x++ {
+			want[casinoFloorDice][[2]int{x, y}] = casinoSpot{typ: diceBig, label: "骰子－大", acc: 1}
+		}
+		for x := 8; x <= 12; x++ {
+			want[casinoFloorDice][[2]int{x, y}] = casinoSpot{typ: diceSmall, label: "骰子－小", acc: 1}
+		}
+	}
+	for floor, expected := range want {
+		actual := casinoSpots[floor]
+		if len(actual) != len(expected) {
+			t.Errorf("%d 楼下注格应有 %d 格，实际 %d", floor, len(expected), len(actual))
+		}
+		for pos, exp := range expected {
+			got, ok := actual[pos]
+			if !ok || got != exp {
+				t.Errorf("%d 楼 %v 应为 %+v，实际 %+v（存在=%v）", floor, pos, exp, got, ok)
+			}
+		}
+		for pos, got := range actual {
+			if exp, ok := expected[pos]; !ok || exp != got {
+				t.Errorf("%d 楼多出或错配下注格 %v：%+v", floor, pos, got)
+			}
+		}
+	}
+}
+
+func TestCasinoPickBackRaceAndDice(t *testing.T) {
+	w, _, _ := setup(t)
+	down := moveDir(0, 1)
+	raceID, raceClient := casinoPlayer(t, w, "pick-race", casinoFloorRace, 22, 20, down, 2)
+	diceID, diceClient := casinoPlayer(t, w, "pick-dice", casinoFloorDice, 13, 12, down, 2)
+	w.Do(func() {
+		st := w.casino()
+		st.open[casinoFloorRace], st.open[casinoFloorDice] = true, true
+		w.setGamblePoints(w.players[raceID], 10)
+		w.setGamblePoints(w.players[diceID], 10)
+	})
+	w.ItemDrop(raceID, ticketSlot(w, raceID)) // 竞速宠物１：扣 2
+	w.ItemDrop(diceID, ticketSlot(w, diceID)) // 十八豆大：扣 1
+	raceClient.take()
+	diceClient.take()
+	if w.testPoints(raceID) != 8 || w.testPoints(diceID) != 9 {
+		t.Fatalf("下注扣分不符：竞速 %d、十八豆 %d", w.testPoints(raceID), w.testPoints(diceID))
+	}
+	w.PickUp(raceID, down)
+	w.PickUp(diceID, down)
+	if !casinoHeard(raceClient.take(), "取回") || !casinoHeard(diceClient.take(), "取回") {
+		t.Fatal("竞速与十八豆的本人彩卷应可在开放下注期间取回")
+	}
+	if w.testPoints(raceID) != 10 || w.testPoints(diceID) != 10 ||
+		ticketCount(w, raceID) != 2 || ticketCount(w, diceID) != 2 {
+		t.Fatalf("取回应退还原扣积分并返还彩卷：竞速=%d/%d 十八豆=%d/%d",
+			w.testPoints(raceID), ticketCount(w, raceID), w.testPoints(diceID), ticketCount(w, diceID))
+	}
+}
+
 func TestRouletteBetSpotCoordinates(t *testing.T) {
 	// 逐格核对原版 char_item.c 的 casinomap（7003），避免只测总数却漏掉错位或错押类型。
 	want := map[[2]int]int{}
