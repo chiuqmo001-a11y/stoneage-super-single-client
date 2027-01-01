@@ -8,8 +8,8 @@ import (
 
 // 命运大轮盘（7003 轮盘游乐间）：npc_gamblemaster.c（主持人）+ npc_gambleroulette.c（扑满乌力）。
 // 赛道是 (7,5)–(22,11) 矩形的一圈共 42 格：红 1–20 里的 10 个数字、绿 10 个数字，每个数字 2 格，加上 00 一格、X（通杀）一格。
-// 每局：开放下注 40 秒后喊「剩下 20 秒」（扑满乌力回到中间 (14,8)），再 20 秒停止下注，3 秒后扑满乌力从四个角之一出发，
-// 走 RAND(90,150) + 6 次 RAND(0,20) 步（沿着四个角一圈一圈绕，_OTHER_ROUND），停在哪格开哪格；停下 3 秒后结算，再 3 秒开下一局。
+// 每局：原版主持人 3 秒检查一次；超过 40 秒（约 42 秒）喊「剩下 20 秒」，倒数到 10（约 72 秒）停止下注，再 6 秒开始跑，
+// 扑满乌力从中央朝随机方向的下一个角出发，走 RAND(90,150) + 6 次 RAND(0,20) 步（沿四角循环 32 个目标，_OTHER_ROUND），停在哪格开哪格；停下 3 秒后结算，再 3 秒开下一局。
 // 原版主持人每 3 秒倒数 2 格；扑满乌力 50ms 走一步。
 
 const (
@@ -181,7 +181,7 @@ var rouletteSpotTable = func() []struct {
 	return out
 }()
 
-// rouletteCorners 是扑满乌力绕圈的四个角（npc 参数 roulette= 的四点，资料缺；照 WalkStart 的顺序推定为左上、左下、右下、右上）。
+// rouletteCorners 是原版 roulette01.arg 的四个目标角，顺序与 WalkStart 完全相同。
 var rouletteCorners = [4][2]int{{7, 5}, {7, 11}, {22, 11}, {22, 5}}
 
 // rouletteStartRip 是 ResetDataStart 的 WalkStart：从第几个角出发、顺（1，往下一个角）还是逆（0）。
