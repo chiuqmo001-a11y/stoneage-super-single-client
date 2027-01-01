@@ -349,6 +349,59 @@ func TestCasinoPayRaceDice(t *testing.T) {
 	}
 }
 
+// 整局十八豆：停止下注后掷骰、主持人播放投掷动作、结算后开启下一局。
+func TestDiceRound(t *testing.T) {
+	w, _, _ := setup(t)
+	_, cl := casinoPlayer(t, w, "dice-round", casinoFloorDice, 13, 16, 0, 0)
+	clock := time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC)
+	w.Do(func() {
+		w.now = func() time.Time { return clock }
+		g := w.casino().dice
+		if g == nil || g.master == nil {
+			t.Fatal("7008 应有大小骰子主持人")
+		}
+		g.phase, g.at, g.warned = 0, clock, false
+		w.casino().open[casinoFloorDice] = true
+	})
+	cl.take()
+	advance := func(d time.Duration) {
+		w.Do(func() {
+			clock = clock.Add(d)
+			w.now = func() time.Time { return clock }
+			w.tickCasino()
+		})
+	}
+	advance(diceOpenClose + time.Second)
+	var phase int
+	var open bool
+	w.Do(func() { phase, open = w.casino().dice.phase, w.casino().open[casinoFloorDice] })
+	if phase != 1 || open {
+		t.Fatalf("停止下注后应进入等待掷骰阶段：phase=%d open=%v", phase, open)
+	}
+	advance(diceRollWait)
+	w.Do(func() {
+		g := w.casino().dice
+		phase = g.phase
+		if g.master.act != actThrow+1 {
+			t.Errorf("掷骰时主持人应执行投掷动作：act=%d", g.master.act)
+		}
+	})
+	if phase != 2 {
+		t.Fatalf("掷骰结算后应进入等待下一局：phase=%d", phase)
+	}
+	if !casinoHeard(cl.take(), "点") {
+		t.Fatal("掷骰后应向玩家广播点数结果")
+	}
+	advance(diceNextWait)
+	w.Do(func() { phase, open = w.casino().dice.phase, w.casino().open[casinoFloorDice] })
+	if phase != 0 || !open {
+		t.Fatalf("等待结束后应开放下一局：phase=%d open=%v", phase, open)
+	}
+	if !casinoHeard(cl.take(), "新的一局开始") {
+		t.Fatal("下一局开始时应广播提示")
+	}
+}
+
 // 整局竞速：2 分钟后开跑，三只都到终点，第一名的押注拿回 4 分，30 秒后换一组宠物。
 func TestRaceRound(t *testing.T) {
 	w, _, _ := setup(t)
