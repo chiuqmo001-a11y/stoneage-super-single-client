@@ -252,6 +252,72 @@ func TestRouletteSettle(t *testing.T) {
 }
 
 // 整局轮盘：开放下注 → 停止 → 扑满乌力跑 → 停在赛道上 → 结算 → 下一局。
+func TestRoulettePayoutTable(t *testing.T) {
+	// 逐项对照原版 npc_gamblemaster.c 的 EndTypedef（红绿、单双、横列、围）。
+	want := []struct {
+		n, code, color, parity, row, rangeCode int
+	}{
+		{1, 11, roulRed, roulOdd, roulRow1, roulLow},
+		{2, 42, roulGreen, roulEven, roulRow1, roulLow},
+		{3, 13, roulRed, roulOdd, roulRow1, roulLow},
+		{4, 44, roulGreen, roulEven, roulRow1, roulLow},
+		{5, 15, roulRed, roulOdd, roulRow1, roulLow},
+		{6, 16, roulRed, roulEven, roulRow3, roulLow},
+		{7, 47, roulGreen, roulOdd, roulRow3, roulLow},
+		{8, 18, roulRed, roulEven, roulRow3, roulLow},
+		{9, 19, roulRed, roulOdd, roulRow3, roulLow},
+		{10, 20, roulRed, roulEven, roulRow3, roulLow},
+		{11, 51, roulGreen, roulOdd, roulRow1, roulHigh},
+		{12, 52, roulGreen, roulEven, roulRow1, roulHigh},
+		{13, 23, roulRed, roulOdd, roulRow2, roulHigh},
+		{14, 54, roulGreen, roulEven, roulRow2, roulHigh},
+		{15, 55, roulGreen, roulOdd, roulRow2, roulHigh},
+		{16, 56, roulGreen, roulEven, roulRow3, roulHigh},
+		{17, 27, roulRed, roulOdd, roulRow3, roulHigh},
+		{18, 28, roulRed, roulEven, roulRow2, roulHigh},
+		{19, 59, roulGreen, roulOdd, roulRow2, roulHigh},
+		{20, 60, roulGreen, roulEven, roulRow2, roulHigh},
+	}
+	for _, tc := range want {
+		end := rouletteNumEnd(tc.n)
+		if end.num != tc.code || end.rg != tc.color || end.eo != tc.parity || end.si != tc.row || end.in != tc.rangeCode {
+			t.Errorf("号码 %d 对照原版 EndTypedef 错误：%+v", tc.n, end)
+		}
+		if got, _ := rouletteWin(end, tc.code); got != 20 {
+			t.Errorf("号码 %d 本号中奖应 +20，实际 %d", tc.n, got)
+		}
+		for _, bet := range []struct{ typ, payout int }{
+			{tc.color, 1}, {tc.parity, 1}, {tc.row, 2}, {tc.rangeCode, 1},
+		} {
+			if got, _ := rouletteWin(end, bet.typ); got != bet.payout {
+				t.Errorf("号码 %d 押类型 %d 应 +%d，实际 %d", tc.n, bet.typ, bet.payout, got)
+			}
+		}
+	}
+	zero := rouletteTrack[[2]int{22, 11}]
+	if zero.num != roul00 || zero.si != roulRow2 || zero.rg != 0 || zero.eo != 0 || zero.in != 0 {
+		t.Fatalf("00 格应只有 00 号码与横列 2 属性：%+v", zero)
+	}
+	if got, _ := rouletteWin(zero, roul00); got != 40 {
+		t.Fatalf("押 00 应 +40，实际 %d", got)
+	}
+	if got, _ := rouletteWin(zero, roulRow2); got != 2 {
+		t.Fatalf("00 应属于横列 2，实际 +%d", got)
+	}
+	x := rouletteTrack[[2]int{7, 5}]
+	for _, bet := range []int{roulRed, roulGreen, roulOdd, roulEven, roul00, roulRow1, roulRow2, roulRow3, roulLow, roulHigh, 11, 42, roulDoubleK + (11 << 16) + 42} {
+		if got, _ := rouletteWin(x, bet); got != 0 {
+			t.Errorf("X 通杀格不应有任何中奖类型，押 %d 却 +%d", bet, got)
+		}
+	}
+	if got, _ := rouletteWin(rouletteNumEnd(1), roulDoubleK+(11<<16)+42); got != 10 {
+		t.Fatalf("双号包含本局号码应 +10，实际 %d", got)
+	}
+	if got, _ := rouletteWin(rouletteNumEnd(1), roulDoubleK+(13<<16)+42); got != 0 {
+		t.Fatalf("双号未包含本局号码不应中奖，实际 %d", got)
+	}
+}
+
 func TestRouletteRoutes(t *testing.T) {
 	want := [][][2]int{
 		{{7, 11}, {22, 11}, {22, 5}, {7, 5}},
