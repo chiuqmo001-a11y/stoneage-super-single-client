@@ -779,12 +779,17 @@ func TestRaceRound(t *testing.T) {
 		t.Fatalf("三只各押一张（10 − 6 = 4），第一名那张拿回 4：应为 8，实际 %d", got)
 	}
 	var winnerWins int
+	var nextWinnerAction time.Time
 	w.Do(func() {
 		g := w.casino().race
 		winnerWins = g.wins[g.group][g.winner]
+		nextWinnerAction = g.say
 	})
 	if winnerWins != 1 {
 		t.Fatalf("原版每局只为第一名累计一场胜利，实际胜场 %d", winnerWins)
+	}
+	if !nextWinnerAction.Equal(clock.Add(10 * time.Second)) {
+		t.Fatalf("原版冠军展示动作应每 10 秒执行一次，首次应延迟 10 秒，实际 %v", nextWinnerAction.Sub(clock))
 	}
 	advance(31 * time.Second)
 	var open bool
