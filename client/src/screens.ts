@@ -66,8 +66,8 @@ export class LoginScreen implements Screen {
     // 2.5《精灵王传说》CG 42053（640×480 居中偏移 OX=80, OY=60）像素级实测灰底输入栏 rgb(148,148,148)：
     //   会员帐号: raw x=316..431, y=182..198 -> 800×600: x=396..511, y=242..258 (w=116, h=17)
     //   会员密码: raw x=316..431, y=213..229 -> 800×600: x=396..511, y=273..289 (w=116, h=17)
-    this.id = new InputBox(this.app.canvas, 398, 242, 112, 17, { maxLength: 16 });
-    this.pass = new InputBox(this.app.canvas, 398, 273, 112, 17, { password: true, maxLength: 64 });
+    this.id = new InputBox(this.app.canvas, 398, 242, 112, 17, { maxLength: 16, minHitHeight: 28 });
+    this.pass = new InputBox(this.app.canvas, 398, 273, 112, 17, { password: true, maxLength: 64, minHitHeight: 28 });
     for (const box of [this.id, this.pass]) box.el.addEventListener("keydown", (e) => {
       if (this.msgOpen || this.dialog) return;
       if (e.key === "Enter") { e.preventDefault(); if (box === this.id) this.pass.focus(); else this.submit("Login"); }
