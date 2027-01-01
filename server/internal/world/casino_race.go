@@ -163,8 +163,9 @@ func (w *World) raceTick(g *raceGame, now time.Time) {
 		w.casino().open[fl] = false
 		w.casinoSay(fl, g.master, "请大家停止下注，宠物赛跑开始罗！", colorWhite)
 		g.phase = 1
+		// 原版 NPC_PetRaceMasterLoop 将三只宠物设为 Run，并把首次 LOOPINTERVAL 设为 1000ms。
 		for i := range g.next {
-			g.next[i] = now
+			g.next[i] = now.Add(time.Second)
 		}
 	case 1:
 		for i, p := range g.pets {
