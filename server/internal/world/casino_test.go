@@ -404,6 +404,31 @@ func TestDiceRound(t *testing.T) {
 }
 
 // 整局竞速：2 分钟后开跑，三只都到终点，第一名的押注拿回 4 分，30 秒后换一组宠物。
+func TestRaceRoutes(t *testing.T) {
+	want := [][][2]int{
+		{{33, 33}, {33, 12}, {18, 11}, {17, 33}},
+		{{35, 26}, {35, 10}, {16, 9}, {15, 33}},
+		{{37, 18}, {37, 8}, {14, 7}, {13, 33}},
+	}
+	for i, expected := range want {
+		got := raceRoute(i)
+		if len(got) != len(expected) {
+			t.Fatalf("第 %d 只宠物路线段数错误：%v", i+1, got)
+		}
+		for j := range expected {
+			if got[j] != expected[j] {
+				t.Fatalf("第 %d 只宠物路线第 %d 點错误：得到 %v，预期 %v", i+1, j+1, got[j], expected[j])
+			}
+		}
+	}
+	if got := raceRoute(-1); got != nil {
+		t.Fatalf("无效宠物编号应返回 nil：%v", got)
+	}
+	if got := raceRoute(3); got != nil {
+		t.Fatalf("无效宠物编号应返回 nil：%v", got)
+	}
+}
+
 func TestRaceRound(t *testing.T) {
 	w, _, _ := setup(t)
 	id, cl := casinoPlayer(t, w, "racer4", casinoFloorRace, 22, 20, moveDir(0, 1), 0)
