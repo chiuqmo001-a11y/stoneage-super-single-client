@@ -252,6 +252,29 @@ func TestRouletteSettle(t *testing.T) {
 }
 
 // 整局轮盘：开放下注 → 停止 → 扑满乌力跑 → 停在赛道上 → 结算 → 下一局。
+func TestRouletteRoutes(t *testing.T) {
+	want := [][][2]int{
+		{{7, 11}, {22, 11}, {22, 5}, {7, 5}},
+		{{7, 5}, {22, 5}, {22, 11}, {7, 11}},
+		{{22, 5}, {7, 5}, {7, 11}, {22, 11}},
+		{{22, 11}, {7, 11}, {7, 5}, {22, 5}},
+	}
+	for start := range want {
+		got := rouletteRoute(start)
+		if len(got) != 32 {
+			t.Fatalf("起点 %d 应有 32 个转角目标，实际 %d", start, len(got))
+		}
+		for i, p := range got {
+			if p != want[start][i%4] {
+				t.Fatalf("起点 %d 第 %d 个目标应为 %v，实际 %v", start, i, want[start][i%4], p)
+			}
+		}
+	}
+	if rouletteRoute(-1) != nil || rouletteRoute(4) != nil {
+		t.Fatal("无效起点应回传 nil")
+	}
+}
+
 func TestRouletteRound(t *testing.T) {
 	w, _, _ := setup(t)
 	id, cl := casinoPlayer(t, w, "roulette5", casinoFloorRoul, 17, 23, moveDir(0, 1), 1)
@@ -272,11 +295,11 @@ func TestRouletteRound(t *testing.T) {
 			w.tickRoulette()
 		})
 	}
-	advance(71 * time.Second)
+	advance(73 * time.Second)
 	var phase int
 	w.Do(func() { phase = w.casino().roulette.phase })
 	if phase != 1 || !casinoHeard(cl.take(), "停止下注") {
-		t.Fatalf("70 秒后应停止下注：phase %d", phase)
+		t.Fatalf("72 秒后应停止下注：phase %d", phase)
 	}
 	advance(4 * time.Second)
 	var beforeX, beforeY, afterX, afterY int
