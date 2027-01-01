@@ -622,6 +622,33 @@ func TestDiceRound(t *testing.T) {
 }
 
 // 整局竞速：2 分钟后开跑，三只都到终点，第一名的押注拿回 4 分，30 秒后换一组宠物。
+func TestRacePetMoveInterval(t *testing.T) {
+	w, _, _ := setup(t)
+	_, _ = casinoPlayer(t, w, "race-interval", casinoFloorRace, 22, 20, 0, 0)
+	var foundNormal bool
+	w.Do(func() {
+		now := time.Date(2027, 1, 2, 0, 0, 0, 0, time.UTC)
+		w.now = func() time.Time { return now }
+		g := w.casino().race
+		p := g.pets[0]
+		start := raceRoute(0)[0]
+		for range 100 {
+			p.x, p.y = start[0], start[1]
+			g.wp[0] = 1
+			g.next[0] = now
+			w.racePetStep(g, 0, p, now)
+			d := g.next[0].Sub(now)
+			if d >= 20*time.Millisecond && d <= 100*time.Millisecond {
+				foundNormal = true
+				break
+			}
+		}
+	})
+	if !foundNormal {
+		t.Fatal("竞速宠物一般移动间隔应为原版 RAND(20,100) 毫秒")
+	}
+}
+
 func TestRaceRoutes(t *testing.T) {
 	want := [][][2]int{
 		{{33, 33}, {33, 12}, {18, 11}, {17, 33}},
@@ -655,7 +682,7 @@ func TestRaceRound(t *testing.T) {
 		w.Do(func() {
 			clock = clock.Add(d)
 			w.now = func() time.Time { return clock }
-			w.tickCasino()
+			w.tickRace()
 		})
 	}
 	w.Do(func() {
