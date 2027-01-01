@@ -81,8 +81,9 @@ type raceGame struct {
 	wins   [27][3]int // 各组每只的胜场（petracegra 的 pet1win..）
 	change time.Time  // 下一个状态的时间（NPC_WORK_STATECHANGE）
 	say    time.Time  // 下一次倒数广播
-	next   [3]time.Time
-	wp     [3]int
+	next        [3]time.Time
+	masterNext  time.Time // 原版竞速期间主持人每 3 秒检查一次三只宠物是否全部抵达
+	wp          [3]int
 	done   [3]bool
 	hidden [3]bool
 	goal   int
@@ -167,18 +168,22 @@ func (w *World) raceTick(g *raceGame, now time.Time) {
 		for i := range g.next {
 			g.next[i] = now.Add(time.Second)
 		}
+		g.masterNext = now.Add(3 * time.Second) // PETRACEMASTER_PETRACING_LOOPTIME
 	case 1:
 		for i, p := range g.pets {
 			if !g.done[i] && !now.Before(g.next[i]) {
 				w.racePetStep(g, i, p, now)
 			}
 		}
-		if g.goal == len(g.pets) {
-			win := g.pets[g.winner]
-			w.casinoSay(fl, g.master, "竞赛结束，胜利的宠物是："+win.name, colorYellow)
-			g.wins[g.group][g.winner]++
-			g.phase, g.change, g.say = 2, now.Add(raceShowWin), now.Add(10*time.Second)
-			w.casinoPay(fl, g.master, petRace1+g.winner) // NPC_givePriceToPlayer
+		if !now.Before(g.masterNext) {
+			g.masterNext = now.Add(3 * time.Second)
+			if g.goal == len(g.pets) {
+				win := g.pets[g.winner]
+				w.casinoSay(fl, g.master, "竞赛结束，胜利的宠物是："+win.name, colorYellow)
+				g.wins[g.group][g.winner]++
+				g.phase, g.change, g.say = 2, now.Add(raceShowWin), now.Add(10*time.Second)
+				w.casinoPay(fl, g.master, petRace1+g.winner) // NPC_givePriceToPlayer
+			}
 		}
 	case 2:
 		if !now.Before(g.say) { // 第一名每 10 秒随便做个动作
