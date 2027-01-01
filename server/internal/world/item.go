@@ -116,8 +116,22 @@ func (w *World) addItem(inv *inventory, it *Item) int {
 	def := w.game.Items[it.ID]
 	if def != nil && def.MaxPile > 1 {
 		remaining := it.count()
-		first := -1
-		// 先填满所有相同道具的剩余容量；不要求原堆叠加起来一次就小于 999。
+		first, capacity := -1, 0
+		// 先计算所有同种堆叠与空格的容量；容量不足时不修改任何旧堆叠。
+		for i := data.EquipSlots; i < data.ItemSlots; i++ {
+			x := inv[i]
+			if x == nil {
+				capacity += def.MaxPile
+				continue
+			}
+			if x.ID == it.ID && x.Refine == it.Refine {
+				capacity += max(0, def.MaxPile-x.count())
+			}
+		}
+		if capacity < remaining {
+			return -1
+		}
+		// 容量足够后，先补满旧堆叠。
 		for i := data.EquipSlots; i < data.ItemSlots && remaining > 0; i++ {
 			x := inv[i]
 			if x == nil || x.ID != it.ID || x.Refine != it.Refine {
