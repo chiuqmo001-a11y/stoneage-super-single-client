@@ -675,6 +675,7 @@ func TestRacePetMoveInterval(t *testing.T) {
 func TestRaceShowstopDisablesPauseAtFirstFinalStraightPoint(t *testing.T) {
 	w, _, _ := setup(t)
 	_, _ = casinoPlayer(t, w, "race-showstop", casinoFloorRace, 22, 20, 0, 0)
+	var failure string
 	w.Do(func() {
 		now := time.Date(2027, 1, 2, 0, 0, 0, 0, time.UTC)
 		w.now = func() time.Time { return now }
@@ -689,7 +690,8 @@ func TestRaceShowstopDisablesPauseAtFirstFinalStraightPoint(t *testing.T) {
 			}
 		}
 		if targetIndex <= 0 {
-			t.Fatal("找不到原版 showstop 最后一段的第一个目标点")
+			failure = "找不到原版 showstop 最后一段的第一个目标点"
+			return
 		}
 		for range 20 {
 			p.x, p.y = route[targetIndex-1][0], route[targetIndex-1][1]
@@ -698,10 +700,14 @@ func TestRaceShowstopDisablesPauseAtFirstFinalStraightPoint(t *testing.T) {
 			w.racePetStep(g, 0, p, now)
 			d := g.next[0].Sub(now)
 			if d < 20*time.Millisecond || d > 100*time.Millisecond {
-				t.Fatalf("进入 showstop 直线后不应再触发停顿，间隔应为 20–100ms，实际 %v", d)
+				failure = fmt.Sprintf("进入 showstop 直线后不应再触发停顿，间隔应为 20–100ms，实际 %v", d)
+				return
 			}
 		}
 	})
+	if failure != "" {
+		t.Fatal(failure)
+	}
 }
 
 func TestRaceRoutes(t *testing.T) {
