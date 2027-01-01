@@ -226,6 +226,19 @@ func (w *World) casinoDrop(e *entity, slot int) bool {
 }
 
 // casinoDiscardStakes 移除指定玩家在某一层的所有押注彩卷；切换赌场使押注作废时调用。
+// casinoLeave 在角色登出時清除尚未結算的押注；已扣除的積分不退，避免同角色重登後領取舊押注獎金。
+func (w *World) casinoLeave(e *entity) {
+	if e == nil {
+		return
+	}
+	id := int(e.char.ID)
+	st := w.casino()
+	if sk := st.stakes[id]; sk != nil {
+		w.casinoDiscardStakes(id, sk.floor)
+		delete(st.stakes, id)
+	}
+}
+
 func (w *World) casinoDiscardStakes(owner, fl int) {
 	st := w.casino()
 	list := st.markers[fl]
