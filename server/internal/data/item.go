@@ -147,6 +147,10 @@ func LoadItems(dataDir string) (map[int]*ItemDef, error) {
 				d.Ings = append(d.Ings, Ingredient{name, v(96 + i*2)})
 			}
 		}
+		// 所有原本可堆叠的道具統一提高至每格 999 個；MaxPile <= 1 的裝備／不可堆疊道具維持原狀。
+		if d.MaxPile > 1 {
+			d.MaxPile = 999
+		}
 		if d.AttackMin == 0 {
 			d.AttackMin = d.AttackMax
 		}
