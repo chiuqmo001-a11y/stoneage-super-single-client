@@ -583,6 +583,7 @@ func (w *World) Leave(charID int, cl Client) {
 }
 
 func (w *World) leave(e *entity) {
+	w.casinoLeave(e) // 游乐场押注是连线内状态：登出后作废，不可重登领取旧局奖金
 	e.visualHold = false
 	e.stayHoldUntil = time.Time{}
 	w.abandonBattle(e) // 先退出战斗：分身与族人助战随本体一起退场（不会只剩分身替他打完）
