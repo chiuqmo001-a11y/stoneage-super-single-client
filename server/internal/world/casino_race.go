@@ -177,7 +177,7 @@ func (w *World) raceTick(g *raceGame, now time.Time) {
 			win := g.pets[g.winner]
 			w.casinoSay(fl, g.master, "竞赛结束，胜利的宠物是："+win.name, colorYellow)
 			g.wins[g.group][g.winner]++
-			g.phase, g.change, g.say = 2, now.Add(raceShowWin), now
+			g.phase, g.change, g.say = 2, now.Add(raceShowWin), now.Add(10*time.Second)
 			w.casinoPay(fl, g.master, petRace1+g.winner) // NPC_givePriceToPlayer
 		}
 	case 2:
