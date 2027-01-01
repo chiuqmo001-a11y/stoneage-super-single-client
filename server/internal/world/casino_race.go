@@ -196,9 +196,11 @@ func (w *World) raceTick(g *raceGame, now time.Time) {
 func (w *World) racePetStep(g *raceGame, i int, p *entity, now time.Time) {
 	fl := casinoFloorRace
 	route := raceRoute(i)
+	target := route[g.wp[i]]
 	interval := 50 * time.Millisecond // 原版动作分支默认值；只有一般移动分支才抽 RAND(20,100)
 	r := 3
-	if !(g.wp[i] == len(route)-1 && p.y >= raceStretchY) {
+	// 原版以「下一目标点」判断 showstop；进入 x<=STOPX 且 y>=STOPY 的最后直线后不再触发停顿。
+	if !(target[0] <= route[len(route)-1][0] && target[1] >= raceStretchY) {
 		r = w.rnd.IntN(9)
 	}
 	say := func(lines ...string) { // 1/4 的机会，9 句里挑到前 3 句才说
@@ -224,7 +226,7 @@ func (w *World) racePetStep(g *raceGame, i int, p *entity, now time.Time) {
 		interval = time.Duration(20+w.rnd.IntN(81)) * time.Millisecond
 	}
 	g.next[i] = now.Add(interval)
-	t := route[g.wp[i]]
+	t := target
 	if p.x == t[0] && p.y == t[1] {
 		if g.wp[i]+1 < len(route) {
 			g.wp[i]++
