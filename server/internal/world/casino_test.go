@@ -700,7 +700,7 @@ func TestRaceShowstopDisablesPauseAtFirstFinalStraightPoint(t *testing.T) {
 			w.racePetStep(g, 0, p, now)
 			d := g.next[0].Sub(now)
 			if d < 20*time.Millisecond || d > 100*time.Millisecond {
-				failure = fmt.Sprintf("进入 showstop 直线后不应再触发停顿，间隔应为 20–100ms，实际 %v", d)
+				failure = "进入 showstop 直线后不应再触发停顿，间隔应为 20–100ms，实际 " + d.String()
 				return
 			}
 		}
