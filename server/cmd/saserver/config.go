@@ -204,15 +204,19 @@ func loadConfig() (Config, string, error) {
 	if port := strings.TrimSpace(os.Getenv("PORT")); port != "" {
 		cfg.Addr = "0.0.0.0:" + port
 	}
-	// SQLite 必須寫在 Render Persistent Disk 的掛載目錄內。
+	// SQLite 必須寫在 Render Persistent Disk 的掛載目錄內；僅供明確啟用的隔離測試例外。
 	if db := strings.TrimSpace(os.Getenv("DATABASE_PATH")); db != "" {
 		cfg.DB = db
 	}
 	cfg.DatabaseURL = strings.TrimSpace(os.Getenv("DATABASE_URL"))
-	// Render Free 的本機檔案系統不是持久儲存；有平台 PORT 卻沒有外部資料庫時，
-	// 必須拒絕啟動，避免玩家資料被寫進重啟後會消失的 SQLite 檔案。
-	if strings.TrimSpace(os.Getenv("PORT")) != "" && cfg.DatabaseURL == "" {
-		return cfg, path, errors.New("Render 部署必須設定 DATABASE_URL（Neon PostgreSQL），避免玩家資料寫入暫存檔案系統")
+	// Render Free 的本機檔案系統不是持久儲存；正式部署預設拒絕使用暫存 SQLite。
+	// 隔離測試服務可明確設定 SA_ALLOW_EPHEMERAL_SQLITE=true，接受重啟後測試資料消失。
+	allowEphemeralSQLite := strings.EqualFold(strings.TrimSpace(os.Getenv("SA_ALLOW_EPHEMERAL_SQLITE")), "true")
+	if strings.TrimSpace(os.Getenv("PORT")) != "" && cfg.DatabaseURL == "" && !allowEphemeralSQLite {
+		return cfg, path, errors.New("Render 部署必須設定 DATABASE_URL（Neon PostgreSQL），或僅在隔離測試服務明確設定 SA_ALLOW_EPHEMERAL_SQLITE=true")
+	}
+	if strings.TrimSpace(os.Getenv("PORT")) != "" && cfg.DatabaseURL == "" && allowEphemeralSQLite {
+		cfg.Warnings = append(cfg.Warnings, "已啟用暫存 SQLite 測試模式；服務重啟或重新部署後，測試帳號與資料會遺失")
 	}
 	base := filepath.Dir(path)
 	for _, p := range []*string{&cfg.Data, &cfg.DB, &cfg.Assets, &cfg.Client, &cfg.TLSCert, &cfg.TLSKey} {
