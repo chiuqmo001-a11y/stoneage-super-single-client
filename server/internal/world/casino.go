@@ -378,7 +378,7 @@ func (w *World) tickRace() {
 	}
 }
 
-// tickRoulette 由 world.go 的 50ms 专用时钟调用；不影响竞速与十八豆的 200ms 更新频率。
+// tickRoulette 由 world.go 的 50ms 专用时钟调用；不影响竞速 20ms 与十八豆 200ms 的更新频率。
 func (w *World) tickRoulette() {
 	st := w.casino()
 	if !st.inited {
