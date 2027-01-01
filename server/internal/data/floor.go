@@ -11,6 +11,7 @@ import (
 	"sort"
 	"strconv"
 	"strings"
+	"unicode/utf8"
 
 	"golang.org/x/text/encoding/simplifiedchinese"
 )
@@ -133,8 +134,11 @@ func LoadFloors(dir string) (map[int]*Floor, []string, error) {
 	return floors, warnings, nil
 }
 
-// GBK 把原版数据中的 GBK 字节转成 UTF-8；无法解码的字节保留为替换字符。
+// DecodeText 同时读取原版 GBK 与新增 UTF-8 资料。先检查 UTF-8，避免把伊甸园 add80 的 UTF-8 NPC 名称与对话误当 GBK 解码。
 func GBK(b []byte) string {
+	if utf8.Valid(b) {
+		return string(b)
+	}
 	s, err := simplifiedchinese.GBK.NewDecoder().Bytes(b)
 	if err != nil {
 		return string(bytes.ToValidUTF8(b, []byte("?")))
