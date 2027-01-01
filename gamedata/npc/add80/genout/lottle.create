@@ -1,15 +1,15 @@
 NPCCREATE
-#### ´Ó serv/data-8.0/npc/genout/lottle.create ²¹µÄ£¨h5 Ô­±¾Ã»ÓĞµÄ NPC£»²ÎÊıÎÄ¼şÔÚ add80/ ÏÂ£©####
+#### ä» serv/data-8.0/npc/genout/lottle.create è¡¥çš„ï¼ˆh5 åŸæœ¬æ²¡æœ‰çš„ NPCï¼›å‚æ•°æ–‡ä»¶åœ¨ add80/ ä¸‹ï¼‰####
 
 {
-floorid=7003
-borncorner=14,13,14,13
+floorid=7002
+borncorner=32,38,32,38
 time=0
 createnum=1
 dir=4
 ignoreinvincible=1
 graphicname=16315
-name=²Ê¾í¶Ò»»Ô±
+name=å½©å·å…‘æ¢å‘˜
 enemy=npcgen_shop|file:add80/genout/ss_7002_32_38.arg
 }
 
@@ -21,7 +21,7 @@ createnum=1
 dir=4
 ignoreinvincible=1
 graphicname=16315
-name=²Ê¾í¶Ò»»Ô±
+name=å½©å·å…‘æ¢å‘˜
 enemy=npcgen_shop|file:add80/genout/ss_7005_7_26.arg
 }
 
