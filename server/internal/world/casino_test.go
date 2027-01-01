@@ -358,7 +358,8 @@ func TestDiceRound(t *testing.T) {
 		w.now = func() time.Time { return clock }
 		g := w.casino().dice
 		if g == nil || g.master == nil {
-			t.Fatal("7008 应有大小骰子主持人")
+			t.Error("7008 应有大小骰子主持人")
+			return
 		}
 		g.phase, g.at, g.warned = 0, clock, false
 		w.casino().open[casinoFloorDice] = true
