@@ -77,7 +77,7 @@ export class LoginScreen implements Screen {
         background: "rgba(0,0,0,0.5)", border: "1px solid rgba(0,0,0,0.5)", borderRadius: "0",
         color: "#ffffff", textShadow: "none", caretColor: "#ffffff", fontWeight: "400",
       });
-      box.el.placeholder = "Xxxxxx";
+      box.el.placeholder = "";
     }
     for (const box of [this.id, this.pass]) box.el.addEventListener("keydown", (e) => {
       if (this.msgOpen || this.dialog) return;
