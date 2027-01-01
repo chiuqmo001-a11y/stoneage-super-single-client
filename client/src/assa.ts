@@ -838,7 +838,7 @@ export class AssaPanel {
 
     const header = document.createElement("div");
     header.className = "assa-header";
-    header.innerHTML = `<span>🦕 ASSA 外挂 <small>(F9 · 自动存档)</small></span>`;
+    // 保留顶栏与缩放控制，仅移除「ASSA 外挂／F9／自动存档」文字，让界面更简洁。
     const hdrBtns = document.createElement("div");
     hdrBtns.style.display = "flex";
     hdrBtns.style.gap = "5px";
