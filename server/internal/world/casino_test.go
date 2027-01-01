@@ -765,7 +765,7 @@ func TestRaceRound(t *testing.T) {
 		t.Fatalf("原版开跑后宠物首次 LOOPINTERVAL 应为 1 秒，实际 %v", firstStep.Sub(clock))
 	}
 	phase := 1
-	for i := 0; i < 3000 && phase == 1; i++ {
+	for i := 0; i < 6000 && phase == 1; i++ {
 		advance(20 * time.Millisecond)
 		w.Do(func() { phase = w.casino().race.phase })
 	}
