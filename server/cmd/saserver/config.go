@@ -21,7 +21,8 @@ type Config struct {
 	Warnings []string    `yaml:"-"`       // 读设定时发现的问题（写错层级、不认得的项目），开机时记进日志
 	Addr     string      `yaml:"addr"`    // 监听地址
 	Data     string      `yaml:"data"`    // 原版 gmsv 数据（含 map/ 与 npc/）
-	DB       string      `yaml:"db"`      // SQLite 数据库文件
+	DB       string      `yaml:"db"`
+	DatabaseURL string  `yaml:"-"`      // Neon PostgreSQL 连接字串
 	Assets   string      `yaml:"assets"`  // 导出的网页资源（tools/asset-export 生成）
 	Client   string      `yaml:"client"`  // 客户端页面（含 index.html 与 dist/）
 	Origins  []string    `yaml:"origins"` // 额外允许的页面来源（默认只允许同源）
@@ -189,6 +190,33 @@ func loadConfig() (Config, string, error) {
 		if err := checkKeys(b, p, &cfg); err != nil {
 			return cfg, path, err
 		}
+	}
+	// SA_GMS 可在 Render 等托管环境的环境变量中设定，优先级高于 YAML；账号名不必提交到 Git。
+	if names := strings.TrimSpace(os.Getenv("SA_GMS")); names != "" {
+		cfg.GMs = nil
+		for _, name := range strings.Split(names, ",") {
+			if name = strings.TrimSpace(name); name != "" {
+				cfg.GMs = append(cfg.GMs, name)
+			}
+		}
+	}
+	// Render 的公開 HTTP 入口必須監聽 0.0.0.0，並使用平台提供的 PORT。
+	if port := strings.TrimSpace(os.Getenv("PORT")); port != "" {
+		cfg.Addr = "0.0.0.0:" + port
+	}
+	// SQLite 必須寫在 Render Persistent Disk 的掛載目錄內；僅供明確啟用的隔離測試例外。
+	if db := strings.TrimSpace(os.Getenv("DATABASE_PATH")); db != "" {
+		cfg.DB = db
+	}
+	cfg.DatabaseURL = strings.TrimSpace(os.Getenv("DATABASE_URL"))
+	// Render Free 的本機檔案系統不是持久儲存；正式部署預設拒絕使用暫存 SQLite。
+	// 隔離測試服務可明確設定 SA_ALLOW_EPHEMERAL_SQLITE=true，接受重啟後測試資料消失。
+	allowEphemeralSQLite := strings.EqualFold(strings.TrimSpace(os.Getenv("SA_ALLOW_EPHEMERAL_SQLITE")), "true")
+	if strings.TrimSpace(os.Getenv("PORT")) != "" && cfg.DatabaseURL == "" && !allowEphemeralSQLite {
+		return cfg, path, errors.New("Render 部署必須設定 DATABASE_URL（Neon PostgreSQL），或僅在隔離測試服務明確設定 SA_ALLOW_EPHEMERAL_SQLITE=true")
+	}
+	if strings.TrimSpace(os.Getenv("PORT")) != "" && cfg.DatabaseURL == "" && allowEphemeralSQLite {
+		cfg.Warnings = append(cfg.Warnings, "已啟用暫存 SQLite 測試模式；服務重啟或重新部署後，測試帳號與資料會遺失")
 	}
 	base := filepath.Dir(path)
 	for _, p := range []*string{&cfg.Data, &cfg.DB, &cfg.Assets, &cfg.Client, &cfg.TLSCert, &cfg.TLSKey} {

@@ -99,6 +99,7 @@ func TestLoadItems(t *testing.T) {
 	if meat == nil || meat.Name != "小块肉" || meat.UseFunc != "ITEM_useRecovery" || meat.Argument != "体20" || meat.Target != 1 {
 		t.Fatalf("小块肉不对：%+v", meat)
 	}
+	if meat.Type == ItemDish && meat.MaxPile != 999 { t.Fatalf("料理类回复道具应可堆叠至 999：%+v", meat) }
 	// 贝诺美斯（猛毒的精灵）的毒抗性 +10
 	if items[1].Resist[0] != [2]int{10, 10} {
 		t.Fatalf("抗性栏位不对：%+v", items[1].Resist)
@@ -137,4 +138,29 @@ func TestNpcArgAndWindows(t *testing.T) {
 		t.Fatalf("长老 0 是第一个村庄：%+v", h)
 	}
 	t.Logf("NPC 功能：%v", counts)
+}
+
+func TestGBKAcceptsUTF8AndLegacyGBK(t *testing.T) {
+	if got := GBK([]byte("游乐场职员")); got != "游乐场职员" {
+		t.Fatalf("UTF-8 NPC 名称被错误解码：%q", got)
+	}
+	if got := GBK([]byte{0xd6, 0xd0, 0xce, 0xc4}); got != "中文" {
+		t.Fatalf("旧版 GBK 资料解码错误：%q", got)
+	}
+}
+
+func TestEdenCasinoStaffText(t *testing.T) {
+	g := loadReal(t)
+	foundName, foundDialogue := false, false
+	for _, n := range g.NPCs[7002] {
+		if n.Name == "游乐场职员" {
+			foundName = true
+		}
+		if n.Name == "游乐场兔女郎" && strings.Contains(n.Text, "运气") {
+			foundDialogue = true
+		}
+	}
+	if !foundName || !foundDialogue {
+		t.Fatalf("伊甸园员工名称/对话未正确载入：name=%v dialogue=%v", foundName, foundDialogue)
+	}
 }

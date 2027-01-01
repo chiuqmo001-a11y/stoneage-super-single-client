@@ -79,6 +79,7 @@ export const QUICK_WARP_CATEGORIES: QuickWarpCategory[] = [
       { name: "达那村", note: "吉鲁岛东南", floor: 5100, x: 36, y: 30 },
       // 3.0 伊甸园、地城、水城；4.0 火城、风城与两个外村（3.0 任务用不到）
       { name: "伊甸园", note: "3.0主城", floor: 7000, x: 147, y: 154 },
+      { name: "伊甸園賭場大廳", note: "遊樂場入口／積分兌換", floor: 7002, x: 8, y: 70 },
       { name: "塔耳塔地城", note: "3.0地城", floor: 7100, x: 15, y: 14 },
       { name: "尼克斯水城", note: "3.0水城", floor: 7200, x: 104, y: 28 },
       { name: "弗烈顿火城", note: "4.0火城", floor: 7300, x: 39, y: 48 },

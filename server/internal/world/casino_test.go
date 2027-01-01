@@ -1,6 +1,8 @@
 package world
 
 import (
+	"context"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -128,6 +130,123 @@ func TestCasinoDropStake(t *testing.T) {
 }
 
 // 轮盘赛道 42 格、押注格的数目，与各种开奖的赔付。
+func TestRaceAndDiceBetSpotCoordinates(t *testing.T) {
+	// 与原版 char_item.c 的 casinomap 逐格核对：竞速场 21 格、十八豆 30 格。
+	want := map[int]map[[2]int]casinoSpot{
+		casinoFloorRace: {},
+		casinoFloorDice: {},
+	}
+	for x := 22; x <= 28; x++ {
+		want[casinoFloorRace][[2]int{x, 21}] = casinoSpot{typ: petRace1, label: "竞速场－宠物１", acc: 2}
+		want[casinoFloorRace][[2]int{x, 24}] = casinoSpot{typ: petRace2, label: "竞速场－宠物２", acc: 2}
+		want[casinoFloorRace][[2]int{x, 27}] = casinoSpot{typ: petRace3, label: "竞速场－宠物３", acc: 2}
+	}
+	for y := 13; y <= 15; y++ {
+		for x := 13; x <= 17; x++ {
+			want[casinoFloorDice][[2]int{x, y}] = casinoSpot{typ: diceBig, label: "骰子－大", acc: 1}
+		}
+		for x := 8; x <= 12; x++ {
+			want[casinoFloorDice][[2]int{x, y}] = casinoSpot{typ: diceSmall, label: "骰子－小", acc: 1}
+		}
+	}
+	for floor, expected := range want {
+		actual := casinoSpots[floor]
+		if len(actual) != len(expected) {
+			t.Errorf("%d 楼下注格应有 %d 格，实际 %d", floor, len(expected), len(actual))
+		}
+		for pos, exp := range expected {
+			got, ok := actual[pos]
+			if !ok || got != exp {
+				t.Errorf("%d 楼 %v 应为 %+v，实际 %+v（存在=%v）", floor, pos, exp, got, ok)
+			}
+		}
+		for pos, got := range actual {
+			if exp, ok := expected[pos]; !ok || exp != got {
+				t.Errorf("%d 楼多出或错配下注格 %v：%+v", floor, pos, got)
+			}
+		}
+	}
+}
+
+func TestCasinoPickBackRaceAndDice(t *testing.T) {
+	w, _, _ := setup(t)
+	down := moveDir(0, 1)
+	raceID, raceClient := casinoPlayer(t, w, "pick-race", casinoFloorRace, 22, 20, down, 2)
+	diceID, diceClient := casinoPlayer(t, w, "pick-dice", casinoFloorDice, 13, 12, down, 2)
+	w.Do(func() {
+		st := w.casino()
+		st.open[casinoFloorRace], st.open[casinoFloorDice] = true, true
+		w.setGamblePoints(w.players[raceID], 10)
+		w.setGamblePoints(w.players[diceID], 10)
+	})
+	w.ItemDrop(raceID, ticketSlot(w, raceID)) // 竞速宠物１：扣 2
+	w.ItemDrop(diceID, ticketSlot(w, diceID)) // 十八豆大：扣 1
+	raceClient.take()
+	diceClient.take()
+	if w.testPoints(raceID) != 8 || w.testPoints(diceID) != 9 {
+		t.Fatalf("下注扣分不符：竞速 %d、十八豆 %d", w.testPoints(raceID), w.testPoints(diceID))
+	}
+	w.PickUp(raceID, down)
+	w.PickUp(diceID, down)
+	if !casinoHeard(raceClient.take(), "取回") || !casinoHeard(diceClient.take(), "取回") {
+		t.Fatal("竞速与十八豆的本人彩卷应可在开放下注期间取回")
+	}
+	if w.testPoints(raceID) != 10 || w.testPoints(diceID) != 10 ||
+		ticketCount(w, raceID) != 2 || ticketCount(w, diceID) != 2 {
+		t.Fatalf("取回应退还原扣积分并返还彩卷：竞速=%d/%d 十八豆=%d/%d",
+			w.testPoints(raceID), ticketCount(w, raceID), w.testPoints(diceID), ticketCount(w, diceID))
+	}
+}
+
+func TestRouletteBetSpotCoordinates(t *testing.T) {
+	// 逐格核对原版 char_item.c 的 casinomap（7003），避免只测总数却漏掉错位或错押类型。
+	want := map[[2]int]int{}
+	put := func(x, y, typ int) { want[[2]int{x, y}] = typ }
+	for _, v := range [][3]int{
+		{21, 15, 11}, {17, 15, 13}, {13, 15, 15}, {21, 21, 16}, {17, 21, 18},
+		{15, 21, 19}, {13, 21, 20}, {13, 18, 23}, {9, 21, 27}, {21, 18, 28},
+		{19, 15, 42}, {15, 15, 44}, {19, 21, 47}, {11, 15, 51}, {9, 15, 52},
+		{11, 18, 54}, {9, 18, 55}, {11, 21, 56}, {19, 18, 59}, {17, 18, 60},
+	} {
+		put(v[0], v[1], v[2])
+	}
+	for _, v := range [][3]int{
+		{17, 24, roulRed}, {16, 24, roulRed}, {17, 25, roulRed}, {16, 25, roulRed},
+		{14, 24, roulGreen}, {13, 24, roulGreen}, {14, 25, roulGreen}, {13, 25, roulGreen},
+		{11, 24, roulOdd}, {10, 24, roulOdd}, {11, 25, roulOdd}, {10, 25, roulOdd},
+		{20, 24, roulEven}, {19, 24, roulEven}, {20, 25, roulEven}, {19, 25, roulEven},
+		{8, 15, roulRow1}, {8, 18, roulRow2}, {8, 21, roulRow3},
+		{6, 15, roulLow}, {5, 15, roulLow}, {6, 16, roulLow}, {5, 16, roulLow},
+		{24, 15, roulHigh}, {23, 15, roulHigh}, {24, 16, roulHigh}, {23, 16, roulHigh},
+		{15, 18, roul00},
+	} {
+		put(v[0], v[1], v[2])
+	}
+	for _, v := range [][4]int{
+		{20, 15, 11, 42}, {18, 15, 13, 42}, {16, 15, 13, 44}, {14, 15, 15, 44},
+		{12, 15, 15, 51}, {10, 15, 52, 51}, {20, 18, 28, 59}, {18, 18, 60, 59},
+		{16, 18, 60, 75}, {14, 18, 23, 75}, {12, 18, 23, 54}, {10, 18, 55, 54},
+		{20, 21, 16, 47}, {18, 21, 18, 47}, {16, 21, 18, 19}, {14, 21, 20, 19},
+		{12, 21, 20, 56}, {10, 21, 27, 56},
+	} {
+		put(v[0], v[1], v[2]<<16+v[3])
+	}
+	got := casinoSpots[casinoFloorRoul]
+	if len(got) != len(want) {
+		t.Fatalf("原版轮盘押注格应有 %d 格，实际 %d", len(want), len(got))
+	}
+	for pos, typ := range want {
+		if actual, ok := got[pos]; !ok || actual.typ != typ {
+			t.Errorf("原版押注格 %v 应为类型 %d，实际 %+v（存在=%v）", pos, typ, actual, ok)
+		}
+	}
+	for pos, actual := range got {
+		if typ, ok := want[pos]; !ok || typ != actual.typ {
+			t.Errorf("多出或错配押注格 %v：类型 %d", pos, actual.typ)
+		}
+	}
+}
+
 func TestRouletteTables(t *testing.T) {
 	if len(rouletteTrack) != 42 {
 		t.Fatalf("赛道应有 42 格，实际 %d", len(rouletteTrack))
@@ -252,6 +371,95 @@ func TestRouletteSettle(t *testing.T) {
 }
 
 // 整局轮盘：开放下注 → 停止 → 扑满乌力跑 → 停在赛道上 → 结算 → 下一局。
+func TestRoulettePayoutTable(t *testing.T) {
+	// 逐项对照原版 npc_gamblemaster.c 的 EndTypedef（红绿、单双、横列、围）。
+	want := []struct {
+		n, code, color, parity, row, rangeCode int
+	}{
+		{1, 11, roulRed, roulOdd, roulRow1, roulLow},
+		{2, 42, roulGreen, roulEven, roulRow1, roulLow},
+		{3, 13, roulRed, roulOdd, roulRow1, roulLow},
+		{4, 44, roulGreen, roulEven, roulRow1, roulLow},
+		{5, 15, roulRed, roulOdd, roulRow1, roulLow},
+		{6, 16, roulRed, roulEven, roulRow3, roulLow},
+		{7, 47, roulGreen, roulOdd, roulRow3, roulLow},
+		{8, 18, roulRed, roulEven, roulRow3, roulLow},
+		{9, 19, roulRed, roulOdd, roulRow3, roulLow},
+		{10, 20, roulRed, roulEven, roulRow3, roulLow},
+		{11, 51, roulGreen, roulOdd, roulRow1, roulHigh},
+		{12, 52, roulGreen, roulEven, roulRow1, roulHigh},
+		{13, 23, roulRed, roulOdd, roulRow2, roulHigh},
+		{14, 54, roulGreen, roulEven, roulRow2, roulHigh},
+		{15, 55, roulGreen, roulOdd, roulRow2, roulHigh},
+		{16, 56, roulGreen, roulEven, roulRow3, roulHigh},
+		{17, 27, roulRed, roulOdd, roulRow3, roulHigh},
+		{18, 28, roulRed, roulEven, roulRow2, roulHigh},
+		{19, 59, roulGreen, roulOdd, roulRow2, roulHigh},
+		{20, 60, roulGreen, roulEven, roulRow2, roulHigh},
+	}
+	for _, tc := range want {
+		end := rouletteNumEnd(tc.n)
+		if end.num != tc.code || end.rg != tc.color || end.eo != tc.parity || end.si != tc.row || end.in != tc.rangeCode {
+			t.Errorf("号码 %d 对照原版 EndTypedef 错误：%+v", tc.n, end)
+		}
+		if got, _ := rouletteWin(end, tc.code); got != 20 {
+			t.Errorf("号码 %d 本号中奖应 +20，实际 %d", tc.n, got)
+		}
+		for _, bet := range []struct{ typ, payout int }{
+			{tc.color, 1}, {tc.parity, 1}, {tc.row, 2}, {tc.rangeCode, 1},
+		} {
+			if got, _ := rouletteWin(end, bet.typ); got != bet.payout {
+				t.Errorf("号码 %d 押类型 %d 应 +%d，实际 %d", tc.n, bet.typ, bet.payout, got)
+			}
+		}
+	}
+	zero := rouletteTrack[[2]int{22, 11}]
+	if zero.num != roul00 || zero.si != roulRow2 || zero.rg != 0 || zero.eo != 0 || zero.in != 0 {
+		t.Fatalf("00 格应只有 00 号码与横列 2 属性：%+v", zero)
+	}
+	if got, _ := rouletteWin(zero, roul00); got != 40 {
+		t.Fatalf("押 00 应 +40，实际 %d", got)
+	}
+	if got, _ := rouletteWin(zero, roulRow2); got != 2 {
+		t.Fatalf("00 应属于横列 2，实际 +%d", got)
+	}
+	x := rouletteTrack[[2]int{7, 5}]
+	for _, bet := range []int{roulRed, roulGreen, roulOdd, roulEven, roul00, roulRow1, roulRow2, roulRow3, roulLow, roulHigh, 11, 42, (11 << 16) + 42} {
+		if got, _ := rouletteWin(x, bet); got != 0 {
+			t.Errorf("X 通杀格不应有任何中奖类型，押 %d 却 +%d", bet, got)
+		}
+	}
+	if got, _ := rouletteWin(rouletteNumEnd(1), (11<<16)+42); got != 10 {
+		t.Fatalf("双号包含本局号码应 +10，实际 %d", got)
+	}
+	if got, _ := rouletteWin(rouletteNumEnd(1), (13<<16)+42); got != 0 {
+		t.Fatalf("双号未包含本局号码不应中奖，实际 %d", got)
+	}
+}
+
+func TestRouletteRoutes(t *testing.T) {
+	want := [][][2]int{
+		{{7, 11}, {22, 11}, {22, 5}, {7, 5}},
+		{{7, 5}, {22, 5}, {22, 11}, {7, 11}},
+		{{22, 5}, {7, 5}, {7, 11}, {22, 11}},
+		{{22, 11}, {7, 11}, {7, 5}, {22, 5}},
+	}
+	for start := range want {
+		got := rouletteRoute(start)
+		if len(got) != 32 {
+			t.Fatalf("起点 %d 应有 32 个转角目标，实际 %d", start, len(got))
+		}
+		for i, p := range got {
+			if p != want[start][i%4] {
+				t.Fatalf("起点 %d 第 %d 个目标应为 %v，实际 %v", start, i, want[start][i%4], p)
+			}
+		}
+	}
+	if rouletteRoute(-1) != nil || rouletteRoute(4) != nil {
+		t.Fatal("无效起点应回传 nil")
+	}
+}
+
 func TestRouletteRound(t *testing.T) {
 	w, _, _ := setup(t)
 	id, cl := casinoPlayer(t, w, "roulette5", casinoFloorRoul, 17, 23, moveDir(0, 1), 1)
@@ -269,16 +477,28 @@ func TestRouletteRound(t *testing.T) {
 		w.Do(func() {
 			clock = clock.Add(d)
 			w.now = func() time.Time { return clock }
-			w.tickCasino()
+			w.tickRoulette()
 		})
 	}
-	advance(61 * time.Second)
+	advance(73 * time.Second)
 	var phase int
 	w.Do(func() { phase = w.casino().roulette.phase })
 	if phase != 1 || !casinoHeard(cl.take(), "停止下注") {
-		t.Fatalf("60 秒后应停止下注：phase %d", phase)
+		t.Fatalf("72 秒后应停止下注：phase %d", phase)
 	}
-	advance(4 * time.Second)
+	advance(7 * time.Second)
+	var beforeX, beforeY, afterX, afterY int
+	w.Do(func() { beforeX, beforeY = w.casino().roulette.pig.x, w.casino().roulette.pig.y })
+	advance(49 * time.Millisecond)
+	w.Do(func() { afterX, afterY = w.casino().roulette.pig.x, w.casino().roulette.pig.y })
+	if afterX != beforeX || afterY != beforeY {
+		t.Fatal("轮盘宠物不应在 50ms 间隔前移动")
+	}
+	advance(time.Millisecond)
+	w.Do(func() { afterX, afterY = w.casino().roulette.pig.x, w.casino().roulette.pig.y })
+	if afterX == beforeX && afterY == beforeY {
+		t.Fatal("轮盘宠物应在 50ms 到期时移动一步")
+	}
 	for i := 0; i < 400 && phase != 3; i++ {
 		advance(200 * time.Millisecond)
 		w.Do(func() { phase = w.casino().roulette.phase })
@@ -342,10 +562,178 @@ func TestCasinoPayRaceDice(t *testing.T) {
 	if got := w.testPoints(id3); got != 7 {
 		t.Fatalf("十八豆开大：6 − 3 + 大两张各拿回 2 = 7，实际 %d", got)
 	}
-	for _, c := range []struct{ a, b, want int }{{1, 1, diceSmall}, {3, 3, diceSmall}, {2, 5, diceAllEat}, {6, 1, diceAllEat}, {4, 4, diceBig}, {6, 6, diceBig}} {
-		if got := diceResult(c.a, c.b); got != c.want {
-			t.Errorf("%d+%d 应为 %d，实际 %d", c.a, c.b, c.want, got)
+	for a := 1; a <= 6; a++ {
+		for b := 1; b <= 6; b++ {
+			sum, want := a+b, diceBig
+			switch {
+			case sum == 2 || sum == 7 || sum == 12:
+				want = diceAllEat
+			case sum < 7:
+				want = diceSmall
+			}
+			if got := diceResult(a, b); got != want {
+				t.Errorf("%d+%d（%d点）应为 %d，实际 %d", a, b, sum, want, got)
+			}
 		}
+	}
+}
+
+// 整局十八豆：停止下注后掷骰、主持人播放投掷动作、结算后开启下一局。
+func TestDiceHouseWinsNoPayout(t *testing.T) {
+	w, _, _ := setup(t)
+	id, _ := casinoPlayer(t, w, "dice-house", casinoFloorDice, 13, 16, 0, 0)
+	w.Do(func() {
+		g := w.casino().dice
+		w.setGamblePoints(w.players[id], 8) // 两张下注后：10 - 2
+		w.casino().stakes[id] = &casinoStake{floor: casinoFloorDice, types: []int{diceBig, diceSmall}}
+		w.diceSettle(g, 1, 1) // 2 点：庄家通吃
+	})
+	if got := w.testPoints(id); got != 8 {
+		t.Fatalf("2 点庄家通吃时大小两边都不能返还，积分应保持 8，实际 %d", got)
+	}
+}
+
+func TestDiceRound(t *testing.T) {
+	w, _, _ := setup(t)
+	_, cl := casinoPlayer(t, w, "dice-round", casinoFloorDice, 13, 16, 0, 0)
+	clock := time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC)
+	w.Do(func() {
+		w.now = func() time.Time { return clock }
+		g := w.casino().dice
+		if g == nil || g.master == nil {
+			t.Error("7008 应有大小骰子主持人")
+			return
+		}
+		g.phase, g.at, g.warned = 0, clock, false
+		w.casino().open[casinoFloorDice] = true
+	})
+	cl.take()
+	advance := func(d time.Duration) {
+		w.Do(func() {
+			clock = clock.Add(d)
+			w.now = func() time.Time { return clock }
+			w.tickCasino()
+		})
+	}
+	advance(diceOpenClose + time.Second)
+	var phase int
+	var open bool
+	w.Do(func() { phase, open = w.casino().dice.phase, w.casino().open[casinoFloorDice] })
+	if phase != 1 || open {
+		t.Fatalf("停止下注后应进入等待掷骰阶段：phase=%d open=%v", phase, open)
+	}
+	advance(diceRollWait)
+	w.Do(func() {
+		g := w.casino().dice
+		phase = g.phase
+		if g.master.act != actThrow+1 {
+			t.Errorf("掷骰时主持人应执行投掷动作：act=%d", g.master.act)
+		}
+	})
+	if phase != 2 {
+		t.Fatalf("掷骰结算后应进入等待下一局：phase=%d", phase)
+	}
+	if !casinoHeard(cl.take(), "点") {
+		t.Fatal("掷骰后应向玩家广播点数结果")
+	}
+	advance(diceNextWait)
+	w.Do(func() { phase, open = w.casino().dice.phase, w.casino().open[casinoFloorDice] })
+	if phase != 0 || !open {
+		t.Fatalf("等待结束后应开放下一局：phase=%d open=%v", phase, open)
+	}
+	if !casinoHeard(cl.take(), "新的一局开始") {
+		t.Fatal("下一局开始时应广播提示")
+	}
+}
+
+// 竞速宠物移动间隔：核对原版 20–100ms 随机步进。
+func TestRacePetMoveInterval(t *testing.T) {
+	w, _, _ := setup(t)
+	_, _ = casinoPlayer(t, w, "race-interval", casinoFloorRace, 22, 20, 0, 0)
+	var foundNormal bool
+	w.Do(func() {
+		now := time.Date(2027, 1, 2, 0, 0, 0, 0, time.UTC)
+		w.now = func() time.Time { return now }
+		g := w.casino().race
+		p := g.pets[0]
+		start := raceRoute(0)[0]
+		for range 100 {
+			p.x, p.y = start[0], start[1]
+			g.wp[0] = 1
+			g.next[0] = now
+			w.racePetStep(g, 0, p, now)
+			d := g.next[0].Sub(now)
+			if d >= 20*time.Millisecond && d <= 100*time.Millisecond {
+				foundNormal = true
+				break
+			}
+		}
+	})
+	if !foundNormal {
+		t.Fatal("竞速宠物一般移动间隔应为原版 RAND(20,100) 毫秒")
+	}
+}
+
+func TestRaceShowstopDisablesPauseAtFirstFinalStraightPoint(t *testing.T) {
+	w, _, _ := setup(t)
+	_, _ = casinoPlayer(t, w, "race-showstop", casinoFloorRace, 22, 20, 0, 0)
+	var failure string
+	w.Do(func() {
+		now := time.Date(2027, 1, 2, 0, 0, 0, 0, time.UTC)
+		w.now = func() time.Time { return now }
+		g := w.casino().race
+		p := g.pets[0]
+		route := raceRoute(0)
+		targetIndex := -1
+		for i, point := range route {
+			if point[0] <= route[len(route)-1][0] && point[1] >= raceStretchY {
+				targetIndex = i
+				break
+			}
+		}
+		if targetIndex <= 0 {
+			failure = "找不到原版 showstop 最后一段的第一个目标点"
+			return
+		}
+		for range 20 {
+			p.x, p.y = route[targetIndex-1][0], route[targetIndex-1][1]
+			g.wp[0] = targetIndex
+			g.next[0] = now
+			w.racePetStep(g, 0, p, now)
+			d := g.next[0].Sub(now)
+			if d < 20*time.Millisecond || d > 100*time.Millisecond {
+				failure = "进入 showstop 直线后不应再触发停顿，间隔应为 20–100ms，实际 " + d.String()
+				return
+			}
+		}
+	})
+	if failure != "" {
+		t.Fatal(failure)
+	}
+}
+
+func TestRaceRoutes(t *testing.T) {
+	want := [][][2]int{
+		{{33, 33}, {33, 12}, {18, 11}, {17, 33}},
+		{{35, 26}, {35, 10}, {16, 9}, {15, 33}},
+		{{37, 18}, {37, 8}, {14, 7}, {13, 33}},
+	}
+	for i, expected := range want {
+		got := raceRoute(i)
+		if len(got) != len(expected) {
+			t.Fatalf("第 %d 只宠物路线段数错误：%v", i+1, got)
+		}
+		for j := range expected {
+			if got[j] != expected[j] {
+				t.Fatalf("第 %d 只宠物路线第 %d 點错误：得到 %v，预期 %v", i+1, j+1, got[j], expected[j])
+			}
+		}
+	}
+	if got := raceRoute(-1); got != nil {
+		t.Fatalf("无效宠物编号应返回 nil：%v", got)
+	}
+	if got := raceRoute(3); got != nil {
+		t.Fatalf("无效宠物编号应返回 nil：%v", got)
 	}
 }
 
@@ -358,7 +746,7 @@ func TestRaceRound(t *testing.T) {
 		w.Do(func() {
 			clock = clock.Add(d)
 			w.now = func() time.Time { return clock }
-			w.tickCasino()
+			w.tickRace()
 		})
 	}
 	w.Do(func() {
@@ -373,9 +761,20 @@ func TestRaceRound(t *testing.T) {
 	if !casinoHeard(cl.take(), "停止下注") {
 		t.Fatal("2 分钟后应开跑")
 	}
+	var firstStep, masterCheck time.Time
+	w.Do(func() {
+		firstStep = w.casino().race.next[0]
+		masterCheck = w.casino().race.masterNext
+	})
+	if !firstStep.Equal(clock.Add(time.Second)) {
+		t.Fatalf("原版开跑后宠物首次 LOOPINTERVAL 应为 1 秒，实际 %v", firstStep.Sub(clock))
+	}
+	if !masterCheck.Equal(clock.Add(3 * time.Second)) {
+		t.Fatalf("原版主持人竞速期间应每 3 秒检查一次，首次检查时间错误：%v", masterCheck.Sub(clock))
+	}
 	phase := 1
-	for i := 0; i < 3000 && phase == 1; i++ {
-		advance(200 * time.Millisecond)
+	for i := 0; i < 6000 && phase == 1; i++ {
+		advance(20 * time.Millisecond)
 		w.Do(func() { phase = w.casino().race.phase })
 	}
 	if phase != 2 {
@@ -386,6 +785,19 @@ func TestRaceRound(t *testing.T) {
 	}
 	if got := w.testPoints(id); got != 8 {
 		t.Fatalf("三只各押一张（10 − 6 = 4），第一名那张拿回 4：应为 8，实际 %d", got)
+	}
+	var winnerWins int
+	var nextWinnerAction time.Time
+	w.Do(func() {
+		g := w.casino().race
+		winnerWins = g.wins[g.group][g.winner]
+		nextWinnerAction = g.say
+	})
+	if winnerWins != 1 {
+		t.Fatalf("原版每局只为第一名累计一场胜利，实际胜场 %d", winnerWins)
+	}
+	if !nextWinnerAction.Equal(clock.Add(10 * time.Second)) {
+		t.Fatalf("原版冠军展示动作应每 10 秒执行一次，首次应延迟 10 秒，实际 %v", nextWinnerAction.Sub(clock))
 	}
 	advance(31 * time.Second)
 	var open bool
@@ -472,27 +884,165 @@ func TestGambleBank(t *testing.T) {
 // 彩卷兑换员照原版卖 100 石币一张、不要声望。
 func TestLotteryTicketPrice(t *testing.T) {
 	w, _, _ := setup(t)
-	for _, fl := range []int{casinoFloorRoul, casinoFloorRace} {
+	for _, tc := range []struct {
+		floor, x, y int
+	}{{gambleBankFloor, 32, 38}, {casinoFloorRace, 7, 26}} {
 		var shop *entity
 		w.Do(func() {
-			for _, e := range w.floors[fl] {
+			for _, e := range w.floors[tc.floor] {
 				if e.npc != nil && e.npc.Function == "ItemShop" && e.name == "彩卷兑换员" {
 					shop = e
 				}
 			}
 		})
 		if shop == nil {
-			t.Fatalf("%d 应有彩卷兑换员", fl)
+			t.Fatalf("%d 应有彩卷兑换员", tc.floor)
+		}
+		if shop.x != tc.x || shop.y != tc.y {
+			t.Fatalf("%d 彩卷兑换员应在 (%d,%d)，实际在 (%d,%d)", tc.floor, tc.x, tc.y, shop.x, shop.y)
 		}
 		var goods []shopGood
 		w.Do(func() { goods = w.shopGoods(shop.npc.Arg) })
 		if len(goods) != 1 || goods[0].def.ID != casinoTicketID || goods[0].price != 100 || goods[0].fame != -1 {
-			t.Fatalf("%d 彩卷应 100 石币、不要声望：%+v", fl, goods)
+			t.Fatalf("%d 彩卷应 100 石币、不要声望：%+v", tc.floor, goods)
 		}
 	}
 }
 
 // 押注期间可以把自己押的彩卷捡回来，退回扣的积分；停止下注后就捡不回来。
+// 登出時未結算的押注作废；積分不退、地上彩卷清除，避免重登領取舊局獎金。
+// 競速場結算只支付當下仍在 7005 的玩家；離場者作廢，開獎前返回者仍可領獎。
+func TestRaceStakeFloorEligibilityAtSettlement(t *testing.T) {
+	for _, tc := range []struct {
+		name       string
+		returnBeforeSettle bool
+		wantPoints int
+	}{
+		{name: "離場後不領獎", returnBeforeSettle: false, wantPoints: 8},
+		{name: "開獎前返回可領獎", returnBeforeSettle: true, wantPoints: 12},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			w, _, _ := setup(t)
+			down := moveDir(0, 1)
+			id, cl := casinoPlayer(t, w, "race-floor-"+tc.name, casinoFloorRace, 22, 20, down, 1)
+			w.Do(func() {
+				w.casino().open[casinoFloorRace] = true
+				w.setGamblePoints(w.players[id], 10)
+			})
+			w.ItemDrop(id, ticketSlot(w, id))
+			cl.take()
+			if got := w.testPoints(id); got != 8 {
+				t.Fatalf("下注後應扣 2 分，實際 %d", got)
+			}
+			w.Do(func() {
+				p := w.players[id]
+				w.placeOnFloor(p, gambleBankFloor, 8, 70, down)
+				if tc.returnBeforeSettle {
+					w.placeOnFloor(p, casinoFloorRace, 22, 20, down)
+				}
+				masters := w.casinoFindNPC(casinoFloorRace, "PetRaceMaster")
+				if len(masters) == 0 {
+					t.Fatal("競速場缺少主持人 NPC")
+				}
+				w.casinoPay(casinoFloorRace, masters[0], petRace1)
+			})
+			if got := w.testPoints(id); got != tc.wantPoints {
+				t.Fatalf("結算後積分應為 %d，實際 %d", tc.wantPoints, got)
+			}
+			var stakeExists, markerExists bool
+			w.Do(func() {
+				st := w.casino()
+				stakeExists = st.stakes[id] != nil
+				markerExists = len(st.markers[casinoFloorRace]) != 0
+			})
+			if stakeExists || markerExists {
+				t.Fatalf("結算後下注與地上標記應清空：stake=%v markers=%v", stakeExists, markerExists)
+			}
+		})
+	}
+}
+
+func TestCasinoLogoutForfeitsStake(t *testing.T) {
+	w, _, _ := setup(t)
+	down := moveDir(0, 1)
+	id, cl := casinoPlayer(t, w, "casino-logout", casinoFloorRace, 22, 20, down, 1)
+	w.Do(func() {
+		w.casino().open[casinoFloorRace] = true
+		w.setGamblePoints(w.players[id], 10)
+	})
+	w.ItemDrop(id, ticketSlot(w, id))
+	cl.take()
+	if got := w.testPoints(id); got != 8 {
+		t.Fatalf("下注後應先扣 2 分，實際 %d", got)
+	}
+	w.Leave(id, cl)
+	var stakeExists, markerExists, markExists bool
+	w.Do(func() {
+		st := w.casino()
+		stakeExists = st.stakes[id] != nil
+		markerExists = len(st.markers[casinoFloorRace]) != 0
+		for _, info := range st.markOf {
+			if info.owner == id {
+				markExists = true
+			}
+		}
+	})
+	if stakeExists || markerExists || markExists {
+		t.Fatalf("登出後舊押注必須清除：stake=%v markers=%v markOf=%v", stakeExists, markerExists, markExists)
+	}
+	v, err := w.db.GetKV(context.Background(), casinoKVPrefix+strconv.Itoa(id))
+	if err != nil {
+		t.Fatalf("讀取登出後保存的游樂場積分失敗：%v", err)
+	}
+	if got, err := strconv.Atoi(v); err != nil || got != 8 {
+		t.Fatalf("登出作廢押注不應退回已扣積分，實際 %q（解析錯誤：%v）", v, err)
+	}
+}
+
+func TestCasinoSwitchFloorDiscardsOldStake(t *testing.T) {
+	w, _, _ := setup(t)
+	down := moveDir(0, 1)
+	id, cl := casinoPlayer(t, w, "casino-switch", casinoFloorRoul, 21, 14, down, 2)
+	w.Do(func() {
+		st := w.casino()
+		st.open[casinoFloorRoul] = true
+		st.open[casinoFloorRace] = true
+		w.setGamblePoints(w.players[id], 10)
+	})
+	w.ItemDrop(id, ticketSlot(w, id)) // 轮盘下注：-1
+	cl.take()
+	w.Do(func() {
+		w.placeOnFloor(w.players[id], casinoFloorRace, 22, 20, down)
+	})
+	w.ItemDrop(id, ticketSlot(w, id)) // 切换到竞速场：旧押注作废，再押 -2
+	cl.take()
+	if got := w.testPoints(id); got != 7 {
+		t.Fatalf("跨赌场下注后应为 10-1-2=7 分，实际 %d", got)
+	}
+	var oldMarkers, oldStake, oldMarkOf int
+	w.Do(func() {
+		st := w.casino()
+		oldMarkers = len(st.markers[casinoFloorRoul])
+		if st.stakes[id] != nil && st.stakes[id].floor == casinoFloorRoul {
+			oldStake = len(st.stakes[id].types)
+		}
+		for _, info := range st.markOf {
+			if info.owner == id {
+				oldMarkOf++
+			}
+		}
+	})
+	if oldMarkers != 0 || oldStake != 0 || oldMarkOf != 1 {
+		t.Fatalf("切换赌场后旧轮盘彩卷必须清除，只保留新押注：markers=%d oldStake=%d ownedMarks=%d", oldMarkers, oldStake, oldMarkOf)
+	}
+	w.Do(func() { w.placeOnFloor(w.players[id], casinoFloorRoul, 21, 14, down) })
+	w.PickUp(id, down)
+	cl.take()
+	if got := w.testPoints(id); got != 7 || ticketCount(w, id) != 0 {
+		t.Fatalf("旧房间作废的彩卷不可再拾回套利：积分 %d、彩卷 %d", got, ticketCount(w, id))
+	}
+}
+
 func TestCasinoPickBack(t *testing.T) {
 	w, _, _ := setup(t)
 	down := moveDir(0, 1)

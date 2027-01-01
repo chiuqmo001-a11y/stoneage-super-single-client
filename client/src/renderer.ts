@@ -5,7 +5,7 @@
 // 非整数倍放大时既不糊也没有宽窄不一的像素；缩小时退化成双线性（近似面积平均），比浏览器把 800×600 的画布拉伸要清楚。
 
 export interface Texture { tex: WebGLTexture; indexed: boolean; w: number; h: number; }
-export interface Quad { tex: Texture; x: number; y: number; u: number; v: number; w: number; h: number; }
+export interface Quad { tex: Texture; x: number; y: number; u: number; v: number; w: number; h: number; scale?: number; }
 
 const VS = `#version 300 es
 in vec2 aPos; in vec2 aUv; out vec2 vUv; uniform vec2 uView;
@@ -33,7 +33,7 @@ void main(){
   vec2 p = vUv * uSize;
   vec2 seam = floor(p + 0.5);
   vec2 d = max(fwidth(p), vec2(1e-5));
-  p = seam + clamp((p - seam) / min(d, vec2(1.)), -0.5, 0.5); // 缩小（d > 1）时不改座标，交给 mipmap 的三线性过滤
+  p = seam + clamp((p - seam) / min(d, vec2(1.)), -0.5, 0.5); // 缩小时使用双线性采样，避免每帧重建 mipmap
   o = vec4(texture(uTex, p / uSize).rgb, 1.);
 }`;
 
@@ -73,7 +73,7 @@ export class Renderer {
     this.scene = gl.createTexture()!;
     gl.bindTexture(gl.TEXTURE_2D, this.scene);
     gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, SCENE_W, SCENE_H, 0, gl.RGBA, gl.UNSIGNED_BYTE, null);
-    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR); // 缩小时 present 换成 mipmap 的三线性（不会丢像素）
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR); // 固定双线性过滤；场景每帧重绘，不在每帧生成 mipmap
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
@@ -178,9 +178,6 @@ export class Renderer {
     gl.bindVertexArray(this.blit.vao);
     gl.activeTexture(gl.TEXTURE0);
     gl.bindTexture(gl.TEXTURE_2D, this.scene);
-    const shrink = gl.canvas.width < SCENE_W || gl.canvas.height < SCENE_H;
-    if (shrink) gl.generateMipmap(gl.TEXTURE_2D); // 只有缩小时才做；没有 mipmap 时不能用 mipmap 过滤（纹理不完整会采样成黑色）
-    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, shrink ? gl.LINEAR_MIPMAP_LINEAR : gl.LINEAR);
     gl.uniform1i(this.blit.uTex, 0);
     gl.uniform2f(this.blit.uSize, SCENE_W, SCENE_H);
     gl.drawArrays(gl.TRIANGLES, 0, 6);
@@ -199,7 +196,7 @@ export class Renderer {
     const v = this.verts;
     let o = 0;
     for (const q of quads) {
-      const x0 = q.x, y0 = q.y, x1 = q.x + q.w, y1 = q.y + q.h, u0 = q.u, v0 = q.v, u1 = q.u + q.w, v1 = q.v + q.h;
+      const x0 = q.x, y0 = q.y, scale = q.scale ?? 1, x1 = q.x + q.w * scale, y1 = q.y + q.h * scale, u0 = q.u, v0 = q.v, u1 = q.u + q.w, v1 = q.v + q.h;
       v[o] = x0; v[o + 1] = y0; v[o + 2] = u0; v[o + 3] = v0;
       v[o + 4] = x1; v[o + 5] = y0; v[o + 6] = u1; v[o + 7] = v0;
       v[o + 8] = x0; v[o + 9] = y1; v[o + 10] = u0; v[o + 11] = v1;

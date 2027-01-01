@@ -34,7 +34,7 @@ func qwarpAllowedFloor(fl int) bool {
 	switch fl {
 	// 1. 村庄与城镇（2.5 四大主城+11小村+24H商业大厅2009+PK；3.0 伊甸主城/四城/外村）
 	case 1000, 1100, 1200, 1300, 1400, 2000, 2005, 2009, 3000, 3100, 3200, 3300, 3400, 4000, 5000, 5100, 6000,
-		7000, 7100, 7200, 7300, 7350, 7400, 7402, 7500, 8216, 8217, 8218:
+		7000, 7002, 7100, 7200, 7300, 7350, 7400, 7402, 7500, 8216, 8217, 8218:
 		return true
 	// 2. 分级练级点（2026-11-26 用户定：少而精，和 quickwarp.ts「分级练级」同步；2026-11-28 用户要求往后补到 5.0）：
 	//    萨伊那斯 100、柯奥小洞 11001、阿布洞 10001/10006、奇努伊海主人 31401、吉鲁白象/大象 300、采石场 31901、
@@ -864,21 +864,19 @@ func (w *World) planEssenceMM(p *entity, of psEssenceMMOffer) psDealPlan {
 		}}}
 }
 
-// ---------------- 5. 骑乘证终极铁律：全员交出 1 只对应宠物的【1转 Lv.140 本体】（成长无要求，0精华0点券） ----------------
+// ---------------- 5. 骑乘证：免费解锁，不再要求交出宠物 ----------------
 
 type psRideCertV2Def struct {
-	Bit       int
-	MinEra    int
-	ReqTempNo int    // 要交的本体的宠物模板号（不是 enemy 编号）
-	Name      string // 正式名字（选单、提示、交易单都只用它，不写俗称）
-	Label     string // 选单的一行，由 Ver + Name 组出来（init），别手填
-	ReqTrans  int    // 人物至少要几转才能学（原版帖拉所伊朵要五转）
-	Ver       string // 版本标签：[2.5]、[4.0]、[8.0通]……
+	Bit int
+	MinEra int
+	ReqTempNo int
+	Name string
+	Label string
+	ReqTrans int
+	Ver string
 }
 
-// psAllRideCertsV2 骑乘证清单：按版本从早到晚排（同版本照位元）。要补骑宠就照格式加一行 {位元, 纪元, 模板号, 正式名字, "", 人物转数, 版本}，
-// 位元要用原版 lua 骑乘表（gamedata/ride/familyridefunction.lua 的 petlist / Pointpetlist）里那只宠物本来的位元，mountSprite 才查得到合成图。
-// 4.0 九大家族的七种（位元 1–7）照 2026-11-27 考据报告（reports/考据_4.0家族骑宠_2026-11-27.md）补上。
+// 保留原有骑宠清单、版本开放与人物转数条件；取得骑乘资格不再消耗宠物。
 var psAllRideCertsV2 = []psRideCertV2Def{
 	// 左迪洛斯、巴朵兰恩原版 2.0～2.5 就能骑；帖拉所伊朵原版 4.0 才能骑，而且人物要五转
 	{8, Era25, 302, "左迪洛斯", "", 0, "2.5"},
@@ -903,17 +901,16 @@ var psAllRideCertsV2 = []psRideCertV2Def{
 	{rideBitXuanwu, rideSacredEra, 1140, "美拉", "", 0, "8.0通"},
 }
 
+
 func init() {
 	for i := range psAllRideCertsV2 {
 		r := &psAllRideCertsV2[i]
-		r.Label = fmt.Sprintf("[%s]%s证(1转140)", r.Ver, r.Name)
+		r.Label = fmt.Sprintf("[%s]%s证(免费)", r.Ver, r.Name)
 	}
 }
 
 func (w *World) handleRideCertV2(p, n *entity, button, idx int) {
-	if idx < 1 || idx > len(psAllRideCertsV2) {
-		return
-	}
+	if idx < 1 || idx > len(psAllRideCertsV2) { return }
 	r := psAllRideCertsV2[idx-1]
 	if w.getEra(p) < r.MinEra {
 		w.sysMsg(p, fmt.Sprintf("【版本门禁】「%s」骑乘证%s！", r.Name, eraGateText(r.MinEra)), colorRed)
@@ -927,21 +924,16 @@ func (w *World) handleRideCertV2(p, n *entity, button, idx int) {
 		w.sysMsg(p, fmt.Sprintf("【%s】骑乘资格需要人物 %d 转以上（当前 %d 转）！", r.Name, r.ReqTrans, p.char.Trans), colorRed)
 		return
 	}
-	w.psOffer(p, func(picks []int) psDealPlan { return w.planRideCert(p, r, picks) })
+	w.psOffer(p, func([]int) psDealPlan { return w.planRideCert(p, r) })
 }
 
-// rideCertNotes 骑乘证预览的说明：人物转数条件（选单那一行可能写不下）与「不收钱」。
 func rideCertNotes(r psRideCertV2Def) []string {
 	notes := []string{}
-	if r.ReqTrans > 0 {
-		notes = append(notes, fmt.Sprintf("条件：人物 %d 转以上（已符合）", r.ReqTrans))
-	}
-	return append(notes, "不收点券、精华、石币")
+	if r.ReqTrans > 0 { notes = append(notes, fmt.Sprintf("条件：人物 %d 转以上（已符合）", r.ReqTrans)) }
+	return append(notes, "免费取得，不消耗宠物、点券、精华或石币")
 }
 
-// planRideCert 骑乘证：交 1 只对应模板的 1转 Lv.140 本体（成长无要求，0 点券 0 精华，红线 3）。
-// 出战、骑乘、送信中、家族守护兽都不能交；符合的有好几只就让玩家挑。
-func (w *World) planRideCert(p *entity, r psRideCertV2Def, picks []int) psDealPlan {
+func (w *World) planRideCert(p *entity, r psRideCertV2Def) psDealPlan {
 	if w.getEra(p) < r.MinEra {
 		return psDealFail(w, p, fmt.Sprintf("【版本门禁】「%s」骑乘证%s！", r.Name, eraGateText(r.MinEra)))
 	}
@@ -952,28 +944,14 @@ func (w *World) planRideCert(p *entity, r psRideCertV2Def, picks []int) psDealPl
 	if p.char.Trans < r.ReqTrans {
 		return psDealFail(w, p, fmt.Sprintf("【%s】骑乘资格需要人物 %d 转以上（当前 %d 转）！", r.Name, r.ReqTrans, p.char.Trans))
 	}
-	isBody := func(pt *Pet) bool { return pt.TempNo == r.ReqTempNo && pt.Trans >= 1 && pt.Level >= 140 }
-	cands, busy := psSacrificeCands(p, isBody)
-	slot, pick, fail := w.psChooseSacrifice(p, picks, 0, cands, busy, fmt.Sprintf("交哪只%s(1转140)", r.Name),
-		fmt.Sprintf("解锁【%s】骑乘资格，需交出 1 只【1转 Lv.140 满级】的 %s（成长无要求，不能出战、骑乘、送信中或当家族守护兽，0点券0精华）！", r.Name, r.Name))
-	if pick != nil {
-		pick.Ok, pick.Need = isBody, fmt.Sprintf("1 转 Lv140 的%s", r.Name)
-	}
-	if fail != nil || pick != nil {
-		return psDealPlan{Pick: pick, Fail: fail}
-	}
-	return psDealPlan{Deal: &psDeal{Key: "ridecert", Title: fmt.Sprintf("【骑乘证】%s", r.Name), Ask: fmt.Sprintf("确定要换「%s骑乘证」吗？", r.Name), Pets: []int{slot},
-		Get:   []string{fmt.Sprintf("【%s】永久骑乘资格", r.Name)},
+	return psDealPlan{Deal: &psDeal{Key: "ridecert", Title: fmt.Sprintf("【骑乘证】%s", r.Name),
+		Ask: fmt.Sprintf("确定要免费取得「%s骑乘证」吗？", r.Name),
+		Get: []string{fmt.Sprintf("【%s】永久骑乘资格", r.Name)},
 		Notes: rideCertNotes(r),
 		Exec: func() {
-			sac, why := w.psTakePet(p, slot)
-			if sac == nil {
-				w.sysMsg(p, why, colorRed)
-				return
-			}
 			p.pets.Licence[0] |= 1 << r.Bit
 			w.petsChanged(p)
-			w.sysMsg(p, fmt.Sprintf("【骑乘资格解锁！】交出 1转140「%s」，永久掌握【%s】骑乘资格（0精华 0点券）！", sac.displayName(), r.Name), colorYellow)
+			w.sysMsg(p, fmt.Sprintf("【骑乘资格解锁！】无需交出宠物，永久掌握【%s】骑乘资格！", r.Name), colorYellow)
 		}}}
 }
 

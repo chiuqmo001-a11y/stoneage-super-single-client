@@ -108,6 +108,7 @@ export class ItemWindow {
   private goldHold = "";                 // 按住中的钮："inc" / "dec"
   private goldInput: InputBox | null = null; // _MONEYINPUT：点金额那一格可以直接输入
   private held = -1;     // 拿着的道具：格位；宠物页里小于 7 的是宠物身上的那一格
+  private selectedSlot = -1; // 道具欄目前選取的格位（供「使用／丟棄」按鈕操作）
   private petPage = false; // g_bPetItemWndFlag
   private selPet = -1;     // nSelectPet：宠物页显示的宠物格位
   private mix = new Map<number, number>(); // ItemBuffer.mixFlag：格位 → 标记种类（MIX）
@@ -121,7 +122,7 @@ export class ItemWindow {
   constructor(host: ItemHost) { this.host = host; }
 
   toggle() {
-    this.open = !this.open; this.held = -1; this.wndNo = 0; this.closeGoldInput();
+    this.open = !this.open; this.held = -1; this.selectedSlot = -1; this.wndNo = 0; this.closeGoldInput();
     if (this.open) this.selPet = this.host.petList()[0]?.slot ?? -1; // 打开时选第一只宠物
     if (this.open && !this.anim) this.mix.clear(); // InitItem 清掉标记
   }
@@ -267,7 +268,7 @@ export class ItemWindow {
     rects.push([wx, wy, wx + 271, wy + 440]);
     const pet = this.petPage ? this.pet() : undefined;
     if (this.petPage && !pet) this.selPet = this.host.petList()[0]?.slot ?? -1; // 那只不在了就换第一只
-    if (this.petPage) ui.image(CG.PET_ITEM_WND, wx + 121, wy + 220);
+    if (this.petPage) { this.selectedSlot = -1; ui.image(CG.PET_ITEM_WND, wx + 121, wy + 220); }
     else {
       ui.image(CG.ITEM_WND_TABS, wx + 121, wy + 220); // _PET_ITEM 的人物页底图（和宠物页 26456 一样带书签）
       ui.text(wx + 192, wy + 87, String(this.inv.gold).padStart(7, " "), FONT.WHITE);
@@ -305,6 +306,11 @@ export class ItemWindow {
     }
 
     if (hover) this.describe(rects, hover, pet && hover.slot < PET_ITEM_SLOTS && pet.items.includes(hover) ? pet.level : undefined);
+    if (!this.petPage && this.selectedSlot >= EQUIP_SLOTS) {
+      const selected = this.item(this.selectedSlot);
+      if (selected) this.selectedItemButtons(selected);
+      else { this.selectedSlot = -1; this.held = -1; }
+    }
     // 拿着的道具跟着鼠标
     const onPet = pet !== undefined && this.held >= 0 && this.held < PET_ITEM_SLOTS;
     const h = onPet ? pet.items.find((i) => i.slot === this.held) : this.held >= 0 ? this.item(this.held) : undefined;
@@ -510,6 +516,7 @@ export class ItemWindow {
     if (dbl && it) {
       // 双击：第一下已经拿起来了，第二下直接使用 / 装备 / 卸下
       this.held = -1;
+      this.selectedSlot = -1;
       if (this.petPage) {
         // 宠物页：宠物身上的连点二下不动作；宠物装备装上去；人物的道具切回人物页
         if (onPet(slot)) return;
@@ -532,6 +539,7 @@ export class ItemWindow {
     if (this.held >= 0) {
       const from = this.held;
       this.held = -1;
+      this.selectedSlot = -1;
       if (from === slot) { sfx(203, 650); return; }
       if (onPet(from) || onPet(slot)) this.equipPet(from, slot); // 有一边是宠物身上的格
       else {
@@ -540,7 +548,8 @@ export class ItemWindow {
       }
       return;
     }
-    if (it) { this.held = slot; sfx(217, 650); }
+    if (it) { this.selectedSlot = slot >= EQUIP_SLOTS ? slot : -1; this.held = slot; sfx(217, 650); }
+    else this.selectedSlot = -1;
   }
 
   /** 宠物身上的道具：装上去（目标是宠物身上的格，或 to = -1）时骑着的宠物不行（原客户端挡） */
@@ -549,6 +558,34 @@ export class ItemWindow {
     if ((to === -1 || to < PET_ITEM_SLOTS) && this.selPet === this.host.ridePet()) { sfx(220, 650); this.host.notice("骑宠不可装装备！"); return; }
     sfx(218, 650);
     this.host.petItem(this.selPet, from, to);
+  }
+
+  /** 道具欄選取道具後顯示「使用／丟棄」；沿用既有 ItemUse / ItemDrop 協定。 */
+  private selectedItemButtons(it: InvItem) {
+    const ui = this.host.ui, x = this.wx + 58, y = this.wy + 398;
+    const canUse = it.usable || (it.equip >= 0 && !it.usable);
+    const canDrop = (it.flags & 128) === 0;
+    const draw = (bx: number, label: string, id: string, enabled: boolean) => {
+      ui.box(bx, y, bx + 70, y + 26, enabled ? "#77705a" : "#494949", true);
+      ui.box(bx, y, bx + 70, y + 26, enabled ? "#d8c58a" : "#777777", false);
+      ui.text(bx + 14, y + 5, label, enabled ? FONT.YELLOW : FONT.GRAY, id);
+    };
+    draw(x, "使用", "inv-selected-use", canUse);
+    draw(x + 84, "丟棄", "inv-selected-drop", canDrop);
+    if (ui.clicked("inv-selected-use") && canUse) {
+      this.held = -1;
+      this.selectedSlot = -1;
+      if (it.usable) this.useItem(it);
+      else { sfx(218, 650); this.host.move(it.slot, it.equip); }
+    }
+    if (ui.clicked("inv-selected-drop") && canDrop) {
+      this.held = -1;
+      this.selectedSlot = -1;
+      sfx(217, 650);
+      this.host.drop(it.slot, it.name);
+    }
+    if (ui.hovered("inv-selected-use")) ui.bottomLine = canUse ? "使用選取的道具。" : "這件道具不能直接使用。";
+    if (ui.hovered("inv-selected-drop")) ui.bottomLine = canDrop ? "丟棄選取的道具。" : "這件特殊道具不可丟棄。";
   }
 
   /** 道具名（等级不够时红色）与说明 */

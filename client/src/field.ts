@@ -16,6 +16,7 @@ export const MOVE: [number, number][] = [[-1, 1], [-1, 0], [-1, -1], [0, -1], [1
 export let STEP_MS = 260;     // 自己每走一格的时长；原版 260 ms（服务端最短 200 ms，留出余量），服务端按 rules.walkSpeed 缩放后在 EnterFloor.step 送来
 export function setStepMs(ms: number) { if (ms >= 50 && ms <= 2000) STEP_MS = ms; }
 const VIEW = 15;              // 请求地图的半径
+const CAMERA_ZOOM = 1.22;      // 镜头缩放：以主角为中心放大场景
 const CG_INVISIBLE = 99;      // 小于等于该值的地块 / 物件编号不绘制（map.cpp drawMap：tile > CG_INVISIBLE 才画；含 20..59 的声音记号、60..79 的事件标记）
 
 // 循环播放的动作（character.cpp：挥手、高兴、生气、悲伤、走动、站立、点头）
@@ -112,7 +113,7 @@ export class Actor {
     if (!act || act.frames.length === 0) return null;
     if (act !== this.action) { this.action = act; this.frame = 0; this.frameAt = now; this.frameSe(act); }
     const ms = Math.max(1, act.ticks) * (1000 / 60);
-    const loop = walking || this.act < 0 || LOOP_ACTS.has(this.act); // ANM_LOOP / ANM_NO_LOOP
+    const loop = walking || act.type === ANIM.STAND || this.act < 0 || LOOP_ACTS.has(this.act); // ANM_LOOP / ANM_NO_LOOP
     if (now - this.frameAt > ms * 30) this.frameAt = now; // 长时间没画（切后台）时不追帧
     while (now - this.frameAt >= ms) {
       if (!loop && this.frame >= act.frames.length - 1) { this.frameAt = now; break; } // 停在最后一格
@@ -687,12 +688,12 @@ export class Field {
   /** 格子 → 屏幕（相对主角的绘制位置），与 build() 用同一投影 */
   gridToScreen(gx: number, gy: number, now: number, cx: number, cy: number): [number, number] {
     const [px, py] = this.self!.pos(now);
-    return [cx + (gx - px + (gy - py)) * 32, cy + (gy - py - (gx - px)) * 24];
+    return [cx + (gx - px + (gy - py)) * 32 * CAMERA_ZOOM, cy + (gy - py - (gx - px)) * 24 * CAMERA_ZOOM];
   }
 
   screenToGrid(sx: number, sy: number, cx: number, cy: number): [number, number] {
     const [px, py] = this.self!.pos(performance.now());
-    const a = (sx - cx) / 32, b = (sy - cy) / 24;
+    const a = (sx - cx) / (32 * CAMERA_ZOOM), b = (sy - cy) / (24 * CAMERA_ZOOM);
     return [Math.round(px + (a - b) / 2), Math.round(py + (a + b) / 2)];
   }
 
@@ -720,7 +721,7 @@ export class Field {
       for (let x = Math.max(0, gx - 20); x < Math.min(this.width, gx + 17); x++) {
         const k = y * this.width + x;
         if (!this.walk[k]) continue;
-        const ex = cx + (x - px + (y - py)) * 32, ey = cy + (y - py - (x - px)) * 24;
+        const ex = cx + (x - px + (y - py)) * 32 * CAMERA_ZOOM, ey = cy + (y - py - (x - px)) * 24 * CAMERA_ZOOM;
         mark(this.tiles[k], ex, ey); // 先地面、再物件（每帧约 1400 格，不再每格建一个临时阵列）
         mark(this.objs[k], ex, ey);
       }
@@ -857,6 +858,22 @@ export class Field {
       out.push(o.q);
       for (const c of after.get(i) ?? []) out.push(c.q);
     });
+    // 只縮放場景圖層；畫布、固定 UI、功能鍵與外掛位置維持原樣。
+    for (const q of out) {
+      q.x = cx + (q.x - cx) * CAMERA_ZOOM;
+      q.y = cy + (q.y - cy) * CAMERA_ZOOM;
+      q.scale = CAMERA_ZOOM;
+    }
+    for (const r of this.actorRects) {
+      r[1] = cx + (r[1] - cx) * CAMERA_ZOOM;
+      r[2] = cy + (r[2] - cy) * CAMERA_ZOOM;
+      r[3] = cx + (r[3] - cx) * CAMERA_ZOOM;
+      r[4] = cy + (r[4] - cy) * CAMERA_ZOOM;
+    }
+    for (const l of labels) {
+      l.x = cx + (l.x - cx) * CAMERA_ZOOM;
+      l.y = cy + (l.y - cy) * CAMERA_ZOOM;
+    }
     return out;
   }
 
@@ -869,6 +886,6 @@ export class Field {
     const e = this.assets.image(id);
     if (!e || e.page < 0) return null;
     const tex = this.assets.page(e.set, e.page);
-    return tex && { tex, x: Math.round(x + e.ox), y: Math.round(y + e.oy), u: e.x, v: e.y, w: e.w, h: e.h };
+    return tex && { tex, x: x + e.ox, y: y + e.oy, u: e.x, v: e.y, w: e.w, h: e.h };
   }
 }

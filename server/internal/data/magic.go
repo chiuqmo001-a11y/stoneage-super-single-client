@@ -69,6 +69,12 @@ func LoadMagic(dataDir string) (map[int]*Magic, []AttMagic, []string) {
 			}
 		}
 	}
+	// Custom Mirror Spirit: reflect one physical attack for three turns on the whole allied side.
+	out[customMirrorMagicID] = &Magic{
+		ID: customMirrorMagicID, Name: "鏡子的精靈（全體）",
+		Comment: "全體反射3回合", Func: "MAGIC_MagicDef",
+		Option: "反 turn 3", Field: 1, Target: MagicTargetWholeOtherSide, Idx: -1,
+	}
 	var att []AttMagic
 	if b, err := os.ReadFile(filepath.Join(dataDir, "battle", "attmagic.bin")); err != nil {
 		warns = append(warns, "读不到 battle/attmagic.bin，攻击魔法没有范围："+err.Error())

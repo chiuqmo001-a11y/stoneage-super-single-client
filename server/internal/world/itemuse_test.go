@@ -36,6 +36,58 @@ func bagSlot(w *World, id int, def *data.ItemDef) int {
 	return slot
 }
 
+// 料理道具堆叠：新取得的同种道具应先补满旧堆叠，超过 999 才占新格。
+func TestFoodItemStacksTo999(t *testing.T) {
+	w, db, g := setup(t)
+	c, _ := petOwner(t, w, db, "foodstack", 10, 60)
+	id := int(c.ID)
+	def := g.Items[1234] // 小块肉（回复道具）
+	if def == nil || def.MaxPile != 999 {
+		t.Fatalf("小块肉应可堆叠至 999：%+v", def)
+	}
+	w.Do(func() {
+		e := w.players[id]
+		for n := 0; n < 12; n++ {
+			if w.addItem(e.inv, &Item{ID: def.ID, Pile: 1}) < data.EquipSlots {
+				t.Fatal("新增料理道具失败")
+			}
+		}
+		var found []*Item
+		for slot := data.EquipSlots; slot < data.ItemSlots; slot++ {
+			if it := e.inv[slot]; it != nil && it.ID == def.ID { found = append(found, it) }
+		}
+		if len(found) != 1 || found[0].count() != 12 {
+			t.Fatalf("12 个同种料理应合并成一格：%+v", found)
+		}
+		found[0].Pile = 995
+		if w.addItem(e.inv, &Item{ID: def.ID, Pile: 10}) < 0 {
+			t.Fatal("超过 999 的剩余数量应放入新格")
+		}
+		if found[0].count() != 999 {
+			t.Fatalf("旧堆叠应先补到 999，实际 %d", found[0].count())
+		}
+		var total, stacks int
+		for slot := data.EquipSlots; slot < data.ItemSlots; slot++ {
+			if it := e.inv[slot]; it != nil && it.ID == def.ID { total += it.count(); stacks++ }
+		}
+		if total != 1005 || stacks != 2 {
+			t.Fatalf("总数量应为 1005、分成两堆：total=%d stacks=%d", total, stacks)
+		}
+		// 背包没有空格且所有同种堆叠已满时，新增失败不得吞掉道具或改动原堆叠。
+		for slot := data.EquipSlots; slot < data.ItemSlots; slot++ {
+			if e.inv[slot] == nil { e.inv[slot] = &Item{ID: def.ID + 1, Pile: 1} }
+		}
+		if w.addItem(e.inv, &Item{ID: def.ID, Pile: 1}) != -1 {
+			t.Fatal("没有容量时应拒绝新增")
+		}
+		var after int
+		for slot := data.EquipSlots; slot < data.ItemSlots; slot++ {
+			if it := e.inv[slot]; it != nil && it.ID == def.ID { after += it.count() }
+		}
+		if after != total { t.Fatalf("新增失败不可改变原数量：before=%d after=%d", total, after) }
+	})
+}
+
 // 回复道具对宠物用（ITEM_useRecovery_Field）："X的耐久力回复N"；只回气力的道具对宠物没有作用、不用掉。
 func TestItemRecoveryPet(t *testing.T) {
 	w, db, g := setup(t)

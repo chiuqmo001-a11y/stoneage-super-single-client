@@ -55,7 +55,7 @@ var npcFunctions = map[string]string{"npcgen_man": "TownPeople", "npcgen_signboa
 	"ev88_02": "NPCEnemy", "ev88_05": "NPCEnemy", "ev88_07": "NPCEnemy",
 	// 伊甸游乐场（3.0，world/casino*.go）：原版的 .template 也缺，模板名照 gmsv 的 npc_*.c 取
 	"npc_gamblemaster": "GambleMaster", "npc_gambleroulette": "GambleRoulette", "npc_petracemaster": "PetRaceMaster",
-	"npc_petracepet": "PetRacePet", "npc_dicemaster": "DiceMaster", "npc_gamblebank": "GambleBank"}
+	"npc_petracepet": "PetRacePet", "npc_dicemaster": "DiceMaster", "npc_bigsmallmaster": "DiceMaster", "npc_gamblebank": "GambleBank"}
 
 // Implemented 是已经做了对话的 functionset（名字照原版 npc/*.c 的 NPC_<名字>Talked）。
 var Implemented = map[string]bool{"TownPeople": true, "SignBoard": true, "WindowHealer": true, "Healer": true, "WarpMan": true,

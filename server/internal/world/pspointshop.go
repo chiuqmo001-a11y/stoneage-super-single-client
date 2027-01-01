@@ -9,7 +9,7 @@ import (
 //
 // 做法见 psshopwin.go / psplainask.go 开头：每行 名称｜货币单位｜价钱，名称栏只写东西本身的名字；
 // 其余（版本、条件、数据……）收进滑鼠停着时下面的说明区，说明区第一行统一是版本行「版本 X，已达到。」/「版本 X，未达到。」（psVerLine）；
-// 宠物行（点券商城的宠物、玛蕾菲雅专柜）说明区只有版本行，蛋再加「打开后随机：……」，觉醒、骑乘证再加要交什么宠物；
+// 宠物行（点券商城的宠物、玛蕾菲雅专柜）说明区展示版本与人物转数条件；骑乘证免费解锁；
 // 所有行都是终点的清单，分类并成分页（每一类从新的一页开始，页头写这一页是什么，psShopSec）；
 // 点一行（psActDeal）→（要交宠物时）「你的宠物」清单 → 确认窗「确定要……吗？是 / 否」；锁住的行灰字，版本没到的原因就是版本行，其他原因（已拥有 / 条件不足）写在说明区第二行。
 // 成交一律走原来的购买函数（handleRideCertV2、handleTableADinoMech、psBuyPetEgg……）与 psOffer 的 plan，价钱、手续费、条件一个没动。
@@ -134,13 +134,13 @@ func (w *World) handleTableA2D(p *entity, idx int) {
 
 // ---------------- 骑乘证 ----------------
 
-// rideCertRows 骑乘证清单的各行：名称「左迪洛斯骑乘证」，单位「宠物」、价钱「1 只」（不收钱，要交 1 只 1 转 140 的本体）；已拥有、版本没到、人物转数不够都锁住。
+// rideCertRows 骑乘证清单的各行：名称「左迪洛斯骑乘证」，免费取得，不再要求交出宠物；已拥有、版本没到、人物转数不够都锁住。
 func (w *World) rideCertRows(p *entity) []psShopRow {
 	rows := make([]psShopRow, 0, len(psAllRideCertsV2))
 	for _, r := range psAllRideCertsV2 {
-		row := psShopRow{name: r.Name + "骑乘证", act: psActDeal, unitTxt: "宠物", priceTxt: "1 只", hide: eraBeyondCap(r.MinEra)}
+		row := psShopRow{name: r.Name + "骑乘证", act: psActDeal, priceTxt: "免费", hide: eraBeyondCap(r.MinEra)}
 		ver := w.psVerLine(p, r.MinEra)
-		give := fmt.Sprintf("交 1 只 1 转 Lv140 的%s。", r.Name)
+		give := "免费解锁，不消耗宠物。"
 		cond := ""
 		if r.ReqTrans > 0 {
 			cond = fmt.Sprintf("人物要 %d 转以上。", r.ReqTrans)
@@ -165,7 +165,7 @@ func (w *World) rideCertRows(p *entity) []psShopRow {
 
 // rideCertSecs 骑乘证这一节（pageTitle 是页头）。
 func (w *World) rideCertSecs(p *entity, pageTitle string) []psShopSec {
-	return []psShopSec{{title: pageTitle, msg: "交 1 只 1 转 140 的本体，换骑乘资格。\n不收钱。点一项，再挑宠物。",
+	return []psShopSec{{title: pageTitle, msg: "免费取得骑乘资格，不必交出宠物。点选要解锁的骑宠即可。",
 		rows: w.rideCertRows(p), buy: func(w *World, p *entity, i int) { w.handleRideCertV2(p, nil, 0, i) }}}
 }
 

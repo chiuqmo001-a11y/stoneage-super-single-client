@@ -115,12 +115,41 @@ func (w *World) newItem(def *data.ItemDef) *Item {
 func (w *World) addItem(inv *inventory, it *Item) int {
 	def := w.game.Items[it.ID]
 	if def != nil && def.MaxPile > 1 {
+		remaining := it.count()
+		first, capacity := -1, 0
+		// 先计算所有同种堆叠与空格的容量；容量不足时不修改任何旧堆叠。
 		for i := data.EquipSlots; i < data.ItemSlots; i++ {
-			if x := inv[i]; x != nil && x.ID == it.ID && x.Refine == it.Refine && x.count()+it.count() <= def.MaxPile { // 精炼等级不同的不叠（带精炼的投掷类奖励）
-				x.Pile = x.count() + it.count()
-				return i
+			x := inv[i]
+			if x == nil {
+				capacity += def.MaxPile
+				continue
+			}
+			if x.ID == it.ID && x.Refine == it.Refine {
+				capacity += max(0, def.MaxPile-x.count())
 			}
 		}
+		if capacity < remaining {
+			return -1
+		}
+		// 容量足够后，先补满旧堆叠。
+		for i := data.EquipSlots; i < data.ItemSlots && remaining > 0; i++ {
+			x := inv[i]
+			if x == nil || x.ID != it.ID || x.Refine != it.Refine {
+				continue
+			}
+			if first < 0 {
+				first = i
+			}
+			n := min(def.MaxPile-x.count(), remaining)
+			if n > 0 {
+				x.Pile = x.count() + n
+				remaining -= n
+			}
+		}
+		if remaining == 0 {
+			return first
+		}
+		it.Pile = remaining
 	}
 	for i := data.EquipSlots; i < data.ItemSlots; i++ {
 		if inv[i] == nil {

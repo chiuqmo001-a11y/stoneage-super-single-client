@@ -68,8 +68,9 @@ func main() {
 		log.Warn("原版数据", "msg", w)
 	}
 
-	applyPendingRestore(cfg.DB, log)
-	db, err := store.OpenSQLite(cfg.DB)
+	if cfg.DatabaseURL == "" { applyPendingRestore(cfg.DB, log) }
+	var db store.Store
+	if cfg.DatabaseURL != "" { db, err = store.OpenPostgres(cfg.DatabaseURL) } else { db, err = store.OpenSQLite(cfg.DB) }
 	if err != nil {
 		log.Error("打开数据库失败", "err", err)
 		os.Exit(1)
@@ -141,7 +142,7 @@ func main() {
 		}
 	}
 	mux.Handle("/ws", &server.Server{Lines: lines, Store: db, Log: log, Origins: cfg.Origins, MaxChars: cfg.MaxChars, GMs: gms})
-	startHourlyAutoBackup(ctx, cfg.DB, db, lines, log)
+	if cfg.DatabaseURL == "" { startHourlyAutoBackup(ctx, cfg.DB, db, lines, log) }
 
 	mux.Handle("/assets/", gzipped(http.StripPrefix("/assets/", http.FileServer(noListing{http.Dir(cfg.Assets)}))))
 	// 客户端页面与脚本要求每次校验（no-cache），改完代码刷新即生效；资源文件不变，交给浏览器缓存

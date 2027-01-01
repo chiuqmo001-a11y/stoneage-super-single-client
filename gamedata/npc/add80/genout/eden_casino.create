@@ -1,5 +1,5 @@
 NPCCREATE
-#### ´Ó serv/data-8.0/npc/genout/eden_casino.create ²¹µÄ£¨h5 Ô­±¾Ã»ÓĞµÄ NPC£»²ÎÊıÎÄ¼şÔÚ add80/ ÏÂ£©####
+#### ä» serv/data-8.0/npc/genout/eden_casino.create è¡¥çš„ï¼ˆh5 åŸæœ¬æ²¡æœ‰çš„ NPCï¼›å‚æ•°æ–‡ä»¶åœ¨ add80/ ä¸‹ï¼‰####
 
 {
 floorid=7002
@@ -7,10 +7,10 @@ borncorner=32,44,32,44
 time=0
 createnum=1
 graphicname=16321
-name=ÓÎÀÖ³¡ÍÃÅ®ÀÉ
+name=æ¸¸ä¹åœºå…”å¥³éƒ
 dir=6
 ignoreinvincible=1
-enemy=npcgen_man|ÎÒÔÚ¹¤×÷£¬±ğ´òÈÅÎÒ¡£
+enemy=npcgen_man|æˆ‘åœ¨å·¥ä½œï¼Œåˆ«æ‰“æ‰°æˆ‘ã€‚
 }
 
 {
@@ -19,7 +19,7 @@ borncorner=9,28,9,28
 time=0
 createnum=1
 graphicname=16322
-name=ÓÎÀÖ³¡ÍÃÅ®ÀÉ
+name=æ¸¸ä¹åœºå…”å¥³éƒ
 dir=4
 ignoreinvincible=1
 enemy=npcgen_man|file:add80/genout/msg_7002_9_28
@@ -31,7 +31,7 @@ borncorner=9,51,9,51
 time=0
 createnum=1
 graphicname=16321
-name=ÓÎÀÖ³¡ÍÃÅ®ÀÉ
+name=æ¸¸ä¹åœºå…”å¥³éƒ
 dir=6
 ignoreinvincible=1
 enemy=npcgen_man|file:genout/msg_7002_9_51
@@ -43,7 +43,7 @@ borncorner=32,32,32,32
 time=0
 createnum=1
 graphicname=16323
-name=ÓÎÀÖ³¡ÍÃÅ®ÀÉ
+name=æ¸¸ä¹åœºå…”å¥³éƒ
 dir=6
 ignoreinvincible=1
 enemy=npcgen_man|file:add80/genout/msg_7002_32_32
@@ -55,7 +55,7 @@ borncorner=54,28,54,28
 time=0
 createnum=1
 graphicname=16324
-name=ÓÎÀÖ³¡ÍÃÅ®ÀÉ
+name=æ¸¸ä¹åœºå…”å¥³éƒ
 dir=4
 ignoreinvincible=1
 enemy=npcgen_man|file:genout/msg_7002_54_28
@@ -67,7 +67,7 @@ borncorner=8,9,8,9
 time=0
 createnum=1
 graphicname=16345
-name=ÓÎÀÖ³¡Ö°Ô±
+name=æ¸¸ä¹åœºèŒå‘˜
 dir=6
 ignoreinvincible=1
 enemy=npcgen_man|file:add80/genout/msg_7002_8_9
@@ -79,7 +79,7 @@ borncorner=28,63,28,63
 time=0
 createnum=1
 graphicname=16344
-name=ÓÎÀÖ³¡Ö°Ô±
+name=æ¸¸ä¹åœºèŒå‘˜
 dir=4
 ignoreinvincible=1
 enemy=npcgen_man|file:genout/msg_7002_28_63
@@ -91,10 +91,10 @@ borncorner=41,66,41,66
 time=0
 createnum=1
 graphicname=16345
-name=ÓÎÀÖ³¡Ö°Ô±
+name=æ¸¸ä¹åœºèŒå‘˜
 dir=6
 ignoreinvincible=1
-enemy=npcgen_man|¶«ÕÅÎ÷Íû¿´Ê²Ã´¿´£¿
+enemy=npcgen_man|ä¸œå¼ è¥¿æœ›çœ‹ä»€ä¹ˆçœ‹ï¼Ÿ
 }
 
 {
@@ -103,10 +103,10 @@ borncorner=58,61,58,61
 time=0
 createnum=1
 graphicname=16013
-name=ÓÎÀÖ³¡ÍÃÅ®ÀÉ
+name=æ¸¸ä¹åœºå…”å¥³éƒ
 dir=6
 ignoreinvincible=1
-enemy=npcgen_man|ÀÛÁËÂğ£¿Òª²»ÒªĞİÏ¢Ò»ÏÂÄØ£¿
+enemy=npcgen_man|ç´¯äº†å—ï¼Ÿè¦ä¸è¦ä¼‘æ¯ä¸€ä¸‹å‘¢ï¼Ÿ
 }
 
 {
@@ -115,10 +115,10 @@ borncorner=58,73,58,73
 time=0
 createnum=1
 graphicname=16013
-name=ÓÎÀÖ³¡ÍÃÅ®ÀÉ
+name=æ¸¸ä¹åœºå…”å¥³éƒ
 dir=6
 ignoreinvincible=1
-enemy=npcgen_man|»¶Ó­ÀûÓÃ±¾ÓÎÀÖ³¡µÄÉèÊ©à¸£¡
+enemy=npcgen_man|æ¬¢è¿åˆ©ç”¨æœ¬æ¸¸ä¹åœºçš„è®¾æ–½å–”ï¼
 }
 
 {
@@ -127,10 +127,10 @@ borncorner=39,28,39,28
 time=0
 createnum=1
 graphicname=16087
-name=ÓÎÀÖ³¡ÍÃÅ®ÀÉ
+name=æ¸¸ä¹åœºå…”å¥³éƒ
 dir=4
 ignoreinvincible=1
-enemy=npcgen_man|ÓÎÏ·ÕæµÄºÜºÃÍæÂğ£¿
+enemy=npcgen_man|æ¸¸æˆçœŸçš„å¾ˆå¥½ç©å—ï¼Ÿ
 }
 
 {
@@ -139,10 +139,10 @@ borncorner=17,55,17,55
 time=0
 createnum=1
 graphicname=16344
-name=ÓÎÀÖ³¡Ö°Ô±
+name=æ¸¸ä¹åœºèŒå‘˜
 dir=4
 ignoreinvincible=1
-enemy=npcgen_man|ÓĞÊ²Ã´ÊÂÎÒÄÜÎªÄúĞ§ÀÍµÄÂğ£¿
+enemy=npcgen_man|æœ‰ä»€ä¹ˆäº‹æˆ‘èƒ½ä¸ºæ‚¨æ•ˆåŠ³çš„å—ï¼Ÿ
 }
 
 {
@@ -151,7 +151,7 @@ borncorner=21,55,21,55
 time=0
 createnum=1
 graphicname=16322
-name=ÓÎÀÖ³¡ÍÃÅ®ÀÉ
+name=æ¸¸ä¹åœºå…”å¥³éƒ
 dir=4
 ignoreinvincible=1
 enemy=npcgen_man|file:genout/msg_7002_21_55
@@ -163,7 +163,7 @@ borncorner=8,70,8,70
 time=0
 createnum=1
 graphicname=16345
-name=ÓÎÀÖ³¡Ö°Ô±
+name=æ¸¸ä¹åœºèŒå‘˜
 dir=6
 ignoreinvincible=1
 enemy=npc_gamblebank|file:add80/genout/msg_7002_8_70
@@ -175,10 +175,10 @@ borncorner=8,59,8,59
 time=0
 createnum=1
 graphicname=16321
-name=ÓÎÀÖ³¡ÍÃÅ®ÀÉ
+name=æ¸¸ä¹åœºå…”å¥³éƒ
 dir=6
 ignoreinvincible=1
-enemy=npcgen_man|¿ÍÈË½ñÌìÍæµÃ¸ßĞËÂğ£¿
+enemy=npcgen_man|å®¢äººä»Šå¤©ç©å¾—é«˜å…´å—ï¼Ÿ
 }
 
 {
@@ -187,7 +187,7 @@ borncorner=8,20,8,20
 time=0
 createnum=1
 graphicname=16323
-name=ÓÎÀÖ³¡ÍÃÅ®ÀÉ
+name=æ¸¸ä¹åœºå…”å¥³éƒ
 dir=6
 ignoreinvincible=1
 enemy=npcgen_man|file:add80/genout/msg_7002_8_20
@@ -199,10 +199,10 @@ borncorner=56,33,56,33
 time=0
 createnum=1
 graphicname=16345
-name=ÓÎÀÖ³¡Ö°Ô±
+name=æ¸¸ä¹åœºèŒå‘˜
 dir=6
 ignoreinvincible=1
-enemy=npcgen_man|»¶Ó­À´µ½ÒÁµéÓÎÀÖ³¡¡£
+enemy=npcgen_man|æ¬¢è¿æ¥åˆ°ä¼Šç”¸æ¸¸ä¹åœºã€‚
 }
 
 {
@@ -211,7 +211,7 @@ borncorner=56,42,56,42
 time=0
 createnum=1
 graphicname=16345
-name=ÓÎÀÖ³¡Ö°Ô±
+name=æ¸¸ä¹åœºèŒå‘˜
 dir=6
 ignoreinvincible=1
 enemy=npcgen_man|file:add80/genout/msg_7002_56_42
@@ -223,7 +223,7 @@ borncorner=5,13,5,13
 time=0
 createnum=1
 graphicname=16344
-name=ÓÎÀÖ³¡Ö°Ô±
+name=æ¸¸ä¹åœºèŒå‘˜
 dir=4
 ignoreinvincible=1
 enemy=npcgen_man|file:add80/genout/msg_7003_5_13
@@ -235,10 +235,10 @@ borncorner=24,13,24,13
 time=0
 createnum=1
 graphicname=16344
-name=ÓÎÀÖ³¡Ö°Ô±
+name=æ¸¸ä¹åœºèŒå‘˜
 dir=4
 ignoreinvincible=1
-enemy=npcgen_man|Çë²»Òª´òÈÅÎÒ¹¤×÷¡£
+enemy=npcgen_man|è¯·ä¸è¦æ‰“æ‰°æˆ‘å·¥ä½œã€‚
 }
 
 {
@@ -247,7 +247,7 @@ borncorner=18,17,18,17
 time=0
 createnum=1
 graphicname=16344
-name=ÓÎÀÖ³¡Ö°Ô±
+name=æ¸¸ä¹åœºèŒå‘˜
 dir=4
 ignoreinvincible=1
 enemy=npcgen_man|file:add80/genout/msg_7008_18_17
@@ -259,10 +259,10 @@ borncorner=7,17,7,17
 time=0
 createnum=1
 graphicname=16344
-name=ÓÎÀÖ³¡Ö°Ô±
+name=æ¸¸ä¹åœºèŒå‘˜
 dir=4
 ignoreinvincible=1
-enemy=npcgen_man|£¨ºÜÈÏÕæµØ×¢Òâ×ÅÃ¿¸öÈË¡­¡­£©
+enemy=npcgen_man|ï¼ˆå¾ˆè®¤çœŸåœ°æ³¨æ„ç€æ¯ä¸ªäººâ€¦â€¦ï¼‰
 }
 
 {
@@ -271,10 +271,10 @@ borncorner=9,5,9,5
 time=0
 createnum=1
 graphicname=16324
-name=ÓÎÀÖ³¡ÍÃÅ®ÀÉ
+name=æ¸¸ä¹åœºå…”å¥³éƒ
 dir=4
 ignoreinvincible=1
-enemy=npcgen_man|¿ÍÈË½ñÌìÓ®ÁË¶àÉÙ°¡£¿
+enemy=npcgen_man|å®¢äººä»Šå¤©èµ¢äº†å¤šå°‘å•Šï¼Ÿ
 }
 
 {
@@ -283,13 +283,13 @@ borncorner=16,5,16,5
 time=0
 createnum=1
 graphicname=16324
-name=ÓÎÀÖ³¡ÍÃÅ®ÀÉ
+name=æ¸¸ä¹åœºå…”å¥³éƒ
 dir=4
 ignoreinvincible=1
-enemy=npcgen_man|file:genout/ºÃºÃ¼ÓÓÍ
+enemy=npcgen_man|file:genout/å¥½å¥½åŠ æ²¹
 }
 
-#### ÒÁµéÓÎÀÖ³¡µÄÍæ·¨£¨µ¥»ú²¹µÄ£»Ô­°æ .create È±£¬×ù±êÓëÄ£°åÃûÕÕ gmsv npc_gamble*.c / npc_petrace*.c£¬ÈüµÀÓëÖÀ÷»Ö÷³ÖÈËÊÇÍÆ¶¨£©####
+#### ä¼Šç”¸æ¸¸ä¹åœºçš„ç©æ³•ï¼ˆå•æœºè¡¥çš„ï¼›åŸç‰ˆ .create ç¼ºï¼Œåº§æ ‡ä¸æ¨¡æ¿åç…§ gmsv npc_gamble*.c / npc_petrace*.cï¼Œèµ›é“ä¸æ·éª°ä¸»æŒäººæ˜¯æ¨å®šï¼‰####
 
 {
 floorid=7003
@@ -297,7 +297,7 @@ borncorner=14,3,14,3
 time=0
 createnum=1
 graphicname=16344
-name=ÂÖÅÌÖ÷³ÖÈË
+name=è½®ç›˜ä¸»æŒäºº
 dir=4
 ignoreinvincible=1
 enemy=npc_gamblemaster
@@ -309,7 +309,7 @@ borncorner=14,8,14,8
 time=0
 createnum=1
 graphicname=100820
-name=ÆËÂúÎÚÁ¦
+name=æ‰‘æ»¡ä¹ŒåŠ›
 dir=4
 ignoreinvincible=1
 enemy=npc_gambleroulette
@@ -321,7 +321,7 @@ borncorner=19,14,19,14
 time=0
 createnum=1
 graphicname=16345
-name=¾ºËÙ³¡Ö÷³ÖÈË
+name=ç«é€Ÿåœºä¸»æŒäºº
 dir=3
 ignoreinvincible=1
 enemy=npc_petracemaster
@@ -333,7 +333,7 @@ borncorner=33,31,33,31
 time=0
 createnum=1
 graphicname=100820
-name=ÆËÂúÎÚÁ¦
+name=æ‰‘æ»¡ä¹ŒåŠ›
 dir=0
 ignoreinvincible=1
 enemy=npc_petracepet
@@ -345,7 +345,7 @@ borncorner=34,29,34,29
 time=0
 createnum=1
 graphicname=100821
-name=ÎÚÁ¦À³µÂ
+name=ä¹ŒåŠ›è±å¾·
 dir=0
 ignoreinvincible=1
 enemy=npc_petracepet
@@ -357,21 +357,47 @@ borncorner=35,27,35,27
 time=0
 createnum=1
 graphicname=100822
-name=ÎÚÁ¦¹ÌÁ¦
+name=ä¹ŒåŠ›å›ºåŠ›
 dir=0
 ignoreinvincible=1
 enemy=npc_petracepet
 }
 
+#### ä¼Šç”¸å¤§å°éª°å­ï¼ˆ7008ï¼‰ï¼šä¸»æŒäººåŠå¤§å°ä¸¤åªå±•ç¤ºå® ç‰©ï¼›æ–¹å‘å€¼ä¸ºæœåŠ¡ç«¯æ ¼å¼ ####
+
 {
 floorid=7008
-borncorner=12,11,12,11
+borncorner=13,5,13,5
+time=0
+createnum=1
+graphicname=100240
+name=äººé¾™æ¨æ ¼æ–¯
+dir=4
+ignoreinvincible=1
+enemy=npc_bigsmallmaster
+}
+
+{
+floorid=7008
+borncorner=8,9,8,9
 time=0
 createnum=1
 graphicname=100850
-name=ÈËÁúÑî¸ñË¹
-dir=4
+name=å°å°
+dir=2
 ignoreinvincible=1
-enemy=npc_dicemaster
+enemy=npc_bigsmallpet
+}
+
+{
+floorid=7008
+borncorner=17,9,17,9
+time=0
+createnum=1
+graphicname=100850
+name=å¤§å¤§
+dir=6
+ignoreinvincible=1
+enemy=npc_bigsmallpet
 }
 

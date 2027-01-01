@@ -11,16 +11,14 @@ import (
 // 下注 2 分钟（PETRACEDROPSTAKETIME），押注格是 x22–28 的 y21 / 24 / 27 三排，分别押第 1 / 2 / 3 只；押一张扣 2 分，押中拿回 4 分。
 // 跑的时候每只宠物每一步先掷 RAND(0,8)：0 攻击（停 1.5 秒）、1 晕倒（停 2.5 秒）、2 站着（停 0.5 秒），其余照常跑；
 // 最后一段直线（showstop）不会再停。三只都到终点后宣布第一名、发积分，30 秒后换下一组宠物开下一局。
-// 原版宠物 20–100 ms 走一步，这里随世界的 200 ms 时钟一步；停顿的时间照原版。
+// 原版宠物每步随机间隔 20–100 ms；专用 20 ms 时钟按到期时间推进，攻击／晕倒／站立停顿照原版。
 //
-// 赛道（推定）：原版宠物的路线（routeto=）在参数档里，资料缺。地图上中间押注区外面有一圈围起来、玩家进不去的跑道
-// （右边 x33–37、上面 y7–11、左边 x13–17），这里让三只宠物各跑一条跑道：从右边往上、沿上面往左、再沿左边往下到终点。
-// 外圈的起点、终点都往前挪，三条跑道一样长（56 步）。
+// 赛道依原版 7005 的三个 routeto 路线：右侧起跑、向上、沿上方转向左侧，再沿左侧抵达终点。
 
 const (
 	raceDropStake = 120 * time.Second // PETRACEDROPSTAKETIME
 	raceShowWin   = 30 * time.Second  // PETRACESHOWWIN
-	raceStretchY  = 22                // 最后一段直线：左边往下走到 y ≥ 22 后不再停（showstopx/showstopy 的推定值）
+	raceStretchY  = 30                // 抵达原版 showstop 区（y=30）后，最后直线不再触发停顿
 )
 
 type racePetGroup struct {
@@ -61,11 +59,17 @@ var racePetGroups = []racePetGroup{
 
 var raceStates = []string{"良好", "普通", "不佳", "未知"}
 
-// raceRoute 是第 k 只（0..2）的路线（推定，见上）：第 0 只走最内圈。
+// raceRoute 是原版 7005 每只宠物的起点与三个转向／终点座标。
 func raceRoute(k int) [][2]int {
-	d := k + 1
-	y0 := 33 - 2*d
-	return [][2]int{{32 + d, y0}, {32 + d, 12 - d}, {18 - d, 12 - d}, {18 - d, y0}}
+	routes := [3][][2]int{
+		{{33, 33}, {33, 12}, {18, 11}, {17, 33}},
+		{{35, 26}, {35, 10}, {16, 9}, {15, 33}},
+		{{37, 18}, {37, 8}, {14, 7}, {13, 33}},
+	}
+	if k < 0 || k >= len(routes) {
+		return nil
+	}
+	return routes[k]
 }
 
 type raceGame struct {
@@ -77,8 +81,9 @@ type raceGame struct {
 	wins   [27][3]int // 各组每只的胜场（petracegra 的 pet1win..）
 	change time.Time  // 下一个状态的时间（NPC_WORK_STATECHANGE）
 	say    time.Time  // 下一次倒数广播
-	next   [3]time.Time
-	wp     [3]int
+	next        [3]time.Time
+	masterNext  time.Time // 原版竞速期间主持人每 3 秒检查一次三只宠物是否全部抵达
+	wp          [3]int
 	done   [3]bool
 	hidden [3]bool
 	goal   int
@@ -92,7 +97,7 @@ func (w *World) newRace(now time.Time) *raceGame {
 	}
 	g := &raceGame{master: ms[0], states: [3]string{"良好", "良好", "良好"}, winner: -1}
 	copy(g.pets[:], pets[:3])
-	w.raceReset(g, now, false)
+	w.raceReset(g, now, true)
 	return g
 }
 
@@ -159,21 +164,26 @@ func (w *World) raceTick(g *raceGame, now time.Time) {
 		w.casino().open[fl] = false
 		w.casinoSay(fl, g.master, "请大家停止下注，宠物赛跑开始罗！", colorWhite)
 		g.phase = 1
+		// 原版 NPC_PetRaceMasterLoop 将三只宠物设为 Run，并把首次 LOOPINTERVAL 设为 1000ms。
 		for i := range g.next {
-			g.next[i] = now
+			g.next[i] = now.Add(time.Second)
 		}
+		g.masterNext = now.Add(3 * time.Second) // PETRACEMASTER_PETRACING_LOOPTIME
 	case 1:
 		for i, p := range g.pets {
 			if !g.done[i] && !now.Before(g.next[i]) {
 				w.racePetStep(g, i, p, now)
 			}
 		}
-		if g.goal == len(g.pets) {
-			win := g.pets[g.winner]
-			w.casinoSay(fl, g.master, "竞赛结束，胜利的宠物是："+win.name, colorYellow)
-			g.wins[g.group][g.winner]++
-			g.phase, g.change, g.say = 2, now.Add(raceShowWin), now
-			w.casinoPay(fl, g.master, petRace1+g.winner) // NPC_givePriceToPlayer
+		if !now.Before(g.masterNext) {
+			g.masterNext = now.Add(3 * time.Second)
+			if g.goal == len(g.pets) {
+				win := g.pets[g.winner]
+				w.casinoSay(fl, g.master, "竞赛结束，胜利的宠物是："+win.name, colorYellow)
+				g.wins[g.group][g.winner]++
+				g.phase, g.change, g.say = 2, now.Add(raceShowWin), now.Add(10*time.Second)
+				w.casinoPay(fl, g.master, petRace1+g.winner) // NPC_givePriceToPlayer
+			}
 		}
 	case 2:
 		if !now.Before(g.say) { // 第一名每 10 秒随便做个动作
@@ -191,9 +201,11 @@ func (w *World) raceTick(g *raceGame, now time.Time) {
 func (w *World) racePetStep(g *raceGame, i int, p *entity, now time.Time) {
 	fl := casinoFloorRace
 	route := raceRoute(i)
-	interval := time.Duration(0) // 一般：下一个时钟就走
+	target := route[g.wp[i]]
+	interval := 50 * time.Millisecond // 原版动作分支默认值；只有一般移动分支才抽 RAND(20,100)
 	r := 3
-	if !(g.wp[i] == len(route)-1 && p.y >= raceStretchY) {
+	// 原版以「下一目标点」判断 showstop；进入 x<=STOPX 且 y>=STOPY 的最后直线后不再触发停顿。
+	if !(target[0] <= route[len(route)-1][0] && target[1] >= raceStretchY) {
 		r = w.rnd.IntN(9)
 	}
 	say := func(lines ...string) { // 1/4 的机会，9 句里挑到前 3 句才说
@@ -215,9 +227,11 @@ func (w *World) racePetStep(g *raceGame, i int, p *entity, now time.Time) {
 	case 2: // 站立
 		interval = 500 * time.Millisecond
 		w.doAction(p, actStand, false)
+	default: // 原版只有一般移动时才抽 RAND(20,100)
+		interval = time.Duration(20+w.rnd.IntN(81)) * time.Millisecond
 	}
 	g.next[i] = now.Add(interval)
-	t := route[g.wp[i]]
+	t := target
 	if p.x == t[0] && p.y == t[1] {
 		if g.wp[i]+1 < len(route) {
 			g.wp[i]++

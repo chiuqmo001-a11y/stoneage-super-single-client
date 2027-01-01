@@ -6,10 +6,8 @@ import (
 )
 
 // 机会十八豆（7008 骰子游乐间）：人龙杨格斯掷骰子，猜大小，押一张扣 1 分，猜中拿回 2 分（CasinoPay，押注格见 casinomap）。
-// 掷骰主持人的源码查不到，以下是推定：
-//   - 骰子用两颗（17173 3.0 游乐场介绍：「人龙杨格斯掷两颗骰子」），点数和 2–6 是小、8–12 是大，
-//     7 点庄家通吃（char_base.h 有 DICE_ALLEAT「骰子_通吃」这一种，两颗骰子大小对称，只能落在 7）。
-//   - 一局的节奏照命运大轮盘：开放下注 40 秒后提醒剩 20 秒，再 20 秒停止下注，3 秒后掷骰、结算，5 秒后开下一局。
+// 原版 gmsv/data/npc/casino/bigsmall.conf：大大／小小定时掷两颗骰子；3–6 点小、8–11 点大，2、7、12 点庄家通吃。
+// 主持人 C 程式在此版本是空壳，因此下注时长、提醒与掷骰间隔仍是本项目暂定值（尚未找到原版时序依据）。
 
 const (
 	diceOpenWarn  = 40 * time.Second
@@ -34,15 +32,16 @@ func (w *World) newDice(now time.Time) *diceGame {
 	return &diceGame{master: ms[0], at: now}
 }
 
-// diceResult：两颗骰子的结果是哪一种押注赢（7 点通吃）。
+// diceResult：原版 bigsmall.conf 明确规定 2、7、12 点由庄家通吃；只有 3–6 是小、8–11 是大。
 func diceResult(a, b int) int {
 	switch s := a + b; {
+	case s == 2 || s == 7 || s == 12:
+		return diceAllEat
 	case s < 7:
 		return diceSmall
-	case s > 7:
+	default:
 		return diceBig
 	}
-	return diceAllEat
 }
 
 func (w *World) diceTick(g *diceGame, now time.Time) {
@@ -91,6 +90,6 @@ func (w *World) diceSettle(g *diceGame, a, b int) {
 	w.casinoPay(fl, g.master, res)
 }
 
-const diceRuleText = "机会十八豆的规则：\n杨格斯会掷两颗骰子，\n合计２～６点是小，\n" +
-	"８～１２点是大，７点庄家通吃。\n把彩卷丢在「大」或「小」的格子上，\n押一张扣１分，猜中拿回２分。\n" +
+const diceRuleText = "机会十八豆的规则：\n杨格斯会掷两颗骰子，\n合计３～６点是小，\n" +
+	"８～１１点是大，２、７、１２点庄家通吃。\n把彩卷丢在「大」或「小」的格子上，\n押一张扣１分，猜中拿回２分。\n" +
 	"每局最多押５张，开奖时要在房间里。"

@@ -15,14 +15,12 @@ import (
 // 单机版不看宠物转生次数（用户 2026-11-28 定：只要资格符合，转没转的宠都可以骑；原版 RIDETRANS=1 不采用）。
 
 const (
-	RidePetLevel = 200 // 没上过骑乘课程（LearnRide 为 0）时能骑的宠物等级上限：200 等于不限，原版 setup.cf 是 140
+	RidePetLevel = 1 << 30 // 骑乘课程门槛已取消：不再按角色课程等级限制可骑宠物等级
 	RideLevel    = 10  // 宠物最多比人高 10 级（原版 setup.cf RIDELEVEL=10）
 )
 
 func learnRide(e *entity) int {
-	if e.pets.LearnRide > 0 {
-		return e.pets.LearnRide
-	}
+	// 取消骑乘课程门槛：所有角色一开始就能骑乘任意等级的可骑宠物。
 	return RidePetLevel
 }
 
@@ -186,10 +184,6 @@ func (w *World) dismount(e *entity) {
 // learnRideItem 是 ITEM_useLearnRideCode：道具参数 "RIDE_PETn|宠物名[|转生次数]"，把证书第 n 位打开（n 每 32 个换下一组），
 // 转生次数不够不能学；学会后道具消失。
 func (w *World) learnRideItem(e *entity, slot int, def *data.ItemDef) {
-	if w.PrivateServer { // 单机骑证铁律：除出生自带的老虎、雷龙，一律交 1 只 1 转 Lv140 本体换证（pseconomy_v2.go 骑证表），骑乘书不能直接学
-		w.sysMsg(e, "这本骑乘书在这里用不上。想骑这种骑宠，请到 24H 大厅中级点券商城办骑乘证（交 1 只 1 转 Lv140 的本体）。", colorYellow)
-		return
-	}
 	f := strings.Split(def.Argument, "|")
 	code, ok := strings.CutPrefix(f[0], "RIDE_PET")
 	n := data.Atoi(code)

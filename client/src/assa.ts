@@ -485,7 +485,7 @@ export class AssaPanel {
   private turn = 0;
   private activeActorSlot = -1;
   private activeAction = "";
-  private panelZoom = 1.2;
+  private panelZoom = 1.0;
   private quickFirstMs = BOT_DEFAULTS.quickFirstMs;
   private quickAttackMs = BOT_DEFAULTS.quickAttackMs;
   private quickMinMs = BOT_DEFAULTS.quickMinMs;
@@ -838,13 +838,14 @@ export class AssaPanel {
 
     const header = document.createElement("div");
     header.className = "assa-header";
-    header.innerHTML = `<span>🦕 ASSA 外挂 <small>(F9 · 自动存档)</small></span>`;
+    // 保留顶栏与缩放控制，仅移除「ASSA 外挂／F9／自动存档」文字，让界面更简洁。
     const hdrBtns = document.createElement("div");
     hdrBtns.style.display = "flex";
     hdrBtns.style.gap = "5px";
     try {
-      const z = parseFloat(localStorage.getItem("sa.assa.zoom") ?? "1.2");
-      if (z >= 0.95 && z <= 1.55) this.panelZoom = z;
+      const z = 1.0; // 還原外掛與圖示的標準尺寸，不沿用舊版放大設定
+      this.panelZoom = z;
+      try { localStorage.setItem("sa.assa.zoom", "1"); } catch { /* ignore */ }
     } catch { /* ignore */ }
     const zoomSteps = [1.0, 1.2, 1.35, 1.5];
     const zoomBtn = document.createElement("button");
@@ -868,7 +869,7 @@ export class AssaPanel {
         this.root.style.height = `${availH}px`;
         this.root.style.maxHeight = `${availH}px`;
       }
-      document.body.style.setProperty("--assa-reserve", `${Math.round(Math.min(430, (window.innerWidth - 20) / z) * z + 20)}px`);
+      document.body.style.removeProperty("--assa-reserve");
       zoomBtn.textContent = `${Math.round(z * 100)}%`;
       try { localStorage.setItem("sa.assa.zoom", String(z)); } catch { /* ignore */ }
     };
@@ -1926,7 +1927,7 @@ export class AssaPanel {
   private mapView = { s: 1, ox: 0, oy: 0, floor: -1 };
   private mapBase: { key: string; at: number; cv: HTMLCanvasElement | null } = { key: "", at: 0, cv: null };
   /** 整层资料补要的进度：还缺资料的块、已经要过几轮 */
-  private mapLoad = { floor: -1, queue: [] as [number, number, number, number][], rounds: 0, total: 0, rescanAt: 0 };
+  private mapLoad = { floor: -1, queue: [] as [number, number, number, number][], rounds: 0, total: 0, rescanAt: 0, scanAt: 0, scanQueue: [] as [number, number, number, number][] };
 
   private renderMap() {
     const box = document.createElement("div");
@@ -1987,34 +1988,12 @@ export class AssaPanel {
 
   /** 把这一层还缺资料的块（64×64）排进队列；每次画图时放出几个（别一次几百个请求） */
   private pumpMapLoad(m: AssaFloorMap) {
+    // 地圖檢視器不再自動索取整層資料。整層 MapReq 會在大型樓層造成大量回包、
+    // Uint8Array 掃描與重繪；只顯示遊戲本來已載入的格子，避免拖垮主畫面。
     const L = this.mapLoad;
-    const now = Date.now();
-    if (L.floor !== m.floor) { L.floor = m.floor; L.queue = []; L.rounds = 0; L.total = 0; L.rescanAt = 0; }
-    const scan = () => {
-      const q: [number, number, number, number][] = [];
-      for (let by = 0; by < m.h; by += 64) {
-        for (let bx = 0; bx < m.w; bx += 64) {
-          const ex = Math.min(m.w, bx + 64), ey = Math.min(m.h, by + 64);
-          let miss = false;
-          for (let y = by; y < ey && !miss; y++) for (let x = bx; x < ex; x++) if (!m.walk[y * m.w + x]) { miss = true; break; }
-          if (miss) q.push([bx, by, ex, ey]);
-        }
-      }
-      return q;
-    };
-    if (L.rounds === 0) { L.queue = scan(); L.total = L.queue.length; L.rounds = 1; L.rescanAt = 0; }
-    for (let i = 0; i < 12 && L.queue.length; i++) {
-      const [x1, y1, x2, y2] = L.queue.shift()!;
-      this.host.mapReq?.(m.floor, x1, y1, x2, y2);
-    }
-    // 队列放完 3 秒后再点一次名：还缺的（请求丢了）补要，最多 3 轮
-    if (!L.queue.length && L.rounds < 4) {
-      if (!L.rescanAt) L.rescanAt = now + 3000;
-      else if (now >= L.rescanAt) {
-        const q = scan();
-        L.rescanAt = 0;
-        if (q.length) { L.queue = q; L.total += q.length; L.rounds++; } else L.rounds = 9;
-      }
+    if (L.floor !== m.floor) {
+      L.floor = m.floor; L.queue = []; L.scanQueue = [];
+      L.scanAt = -1; L.rounds = 4; L.total = 0; L.rescanAt = 0;
     }
   }
 
@@ -2069,8 +2048,6 @@ export class AssaPanel {
     const cv = document.createElement("canvas");
     cv.width = cw; cv.height = ch;
     const g = cv.getContext("2d")!;
-    const img = g.createImageData(cw, ch);
-    const px = img.data;
     const bw = Math.max(1, Math.round(s * 2)), bh = Math.max(1, Math.round(s * 1.5));
     const tc = this.host.tileColor;
     const cache = new Map<number, [number, number, number] | null>();
@@ -2080,29 +2057,38 @@ export class AssaPanel {
       if (c === undefined) { c = tc?.(n) ?? null; cache.set(n, c); }
       return c;
     };
-    for (let y = 0; y < m.h; y++) {
-      for (let x = 0; x < m.w; x++) {
-        const k = y * m.w + x, wk = m.walk[k];
+    // 地圖預覽採樣繪製：最多約 36,000 格，分批讓出主執行緒。
+    // 不再逐格掃描超大型樓層，避免地圖頁凍結整個 iPhone。
+    let index = 0;
+    const total = m.w * m.h;
+    const stride = Math.max(1, Math.ceil(total / 36000));
+    const drawChunk = () => {
+      if (this.mapBase.cv !== cv) return;
+      let drawn = 0;
+      while (index < total && drawn < 1800) {
+        const i = index;
+        index += stride;
+        drawn++;
+        const x = i % m.w, y = Math.floor(i / m.w), wk = m.walk[i];
         if (!wk) continue;
         let r0: number, g0: number, b0: number;
         if (wk === 3) { r0 = 56; g0 = 242; b0 = 255; }
         else {
-          const o = m.objs[k];
-          const c = (o > 99 ? colorOf(o) : null) ?? colorOf(m.tiles[k]);
+          const o = m.objs[i];
+          const c = (o > 99 ? colorOf(o) : null) ?? colorOf(m.tiles[i]);
           const walkable = wk === 2;
           [r0, g0, b0] = c ?? (walkable ? [176, 156, 112] : [70, 62, 50]);
           if (!walkable) { r0 *= 0.55; g0 *= 0.55; b0 *= 0.55; }
         }
         const cx = Math.round(ox + (x + y) * s - bw / 2), cy = Math.round(oy + (y - x) * 0.75 * s - bh / 2);
-        for (let yy = Math.max(0, cy); yy < Math.min(ch, cy + bh); yy++) {
-          for (let xx = Math.max(0, cx); xx < Math.min(cw, cx + bw); xx++) {
-            const i = (yy * cw + xx) * 4;
-            px[i] = r0; px[i + 1] = g0; px[i + 2] = b0; px[i + 3] = 255;
-          }
+        if (cx < cw && cy < ch && cx + bw > 0 && cy + bh > 0) {
+          g.fillStyle = `rgb(${Math.round(r0)},${Math.round(g0)},${Math.round(b0)})`;
+          g.fillRect(cx, cy, bw, bh);
         }
       }
-    }
-    g.putImageData(img, 0, 0);
+      if (index < total) setTimeout(drawChunk, 0);
+    };
+    setTimeout(drawChunk, 0);
     return cv;
   }
 

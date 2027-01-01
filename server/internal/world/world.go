@@ -334,6 +334,10 @@ func (w *World) Run(ctx context.Context) {
 	defer busTick.Stop()
 	stayTick := time.NewTicker(200 * time.Millisecond)
 	defer stayTick.Stop()
+	raceStepTick := time.NewTicker(20 * time.Millisecond)
+	defer raceStepTick.Stop()
+	rouletteStepTick := time.NewTicker(50 * time.Millisecond)
+	defer rouletteStepTick.Stop()
 	for {
 		select {
 		case <-ctx.Done():
@@ -361,7 +365,11 @@ func (w *World) Run(ctx context.Context) {
 			w.safe(w.tickBuses)
 		case <-stayTick.C:
 			w.safe(w.tickStayEncount)
-			w.safe(w.tickCasino) // 伊甸游乐场的轮盘、竞速、十八豆（casino.go）
+			w.safe(w.tickCasino) // 伊甸游乐场十八豆（casino.go）
+		case <-raceStepTick.C:
+			w.safe(w.tickRace) // 原版竞速宠物每 20–100ms 随机移动
+		case <-rouletteStepTick.C:
+			w.safe(w.tickRoulette) // 原版轮盘扑满乌力每 50ms 走一步
 		case <-clock.C:
 			w.safe(w.updateTimeMen)
 			w.safe(w.sweepGround)
@@ -575,6 +583,7 @@ func (w *World) Leave(charID int, cl Client) {
 }
 
 func (w *World) leave(e *entity) {
+	w.casinoLeave(e) // 游乐场押注是连线内状态：登出后作废，不可重登领取旧局奖金
 	e.visualHold = false
 	e.stayHoldUntil = time.Time{}
 	w.abandonBattle(e) // 先退出战斗：分身与族人助战随本体一起退场（不会只剩分身替他打完）

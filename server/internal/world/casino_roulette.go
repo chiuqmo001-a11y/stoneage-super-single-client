@@ -8,15 +8,15 @@ import (
 
 // 命运大轮盘（7003 轮盘游乐间）：npc_gamblemaster.c（主持人）+ npc_gambleroulette.c（扑满乌力）。
 // 赛道是 (7,5)–(22,11) 矩形的一圈共 42 格：红 1–20 里的 10 个数字、绿 10 个数字，每个数字 2 格，加上 00 一格、X（通杀）一格。
-// 每局：开放下注 40 秒后喊「剩下 20 秒」（扑满乌力回到中间 (14,8)），再 20 秒停止下注，3 秒后扑满乌力从四个角之一出发，
-// 走 RAND(90,150) + 6 次 RAND(0,20) 步（沿着四个角一圈一圈绕，_OTHER_ROUND），停在哪格开哪格；停下 3 秒后结算，再 3 秒开下一局。
-// 原版主持人 3 秒一圈（ROULETTE_LOOPTIME）倒数，扑满乌力 50 ms 走一步；这里随世界的 200 ms 时钟走一步（客户端按收到的节奏播走路）。
+// 每局：原版主持人 3 秒检查一次；超过 40 秒（约 42 秒）喊「剩下 20 秒」，倒数到 10（约 72 秒）停止下注，再 6 秒开始跑，
+// 扑满乌力从中央朝随机方向的下一个角出发，走 RAND(90,150) + 6 次 RAND(0,20) 步（沿四角循环 32 个目标，_OTHER_ROUND），停在哪格开哪格；停下 3 秒后结算，再 3 秒开下一局。
+// 原版主持人每 3 秒倒数 2 格；扑满乌力 50ms 走一步。
 
 const (
 	rouletteCenterX, rouletteCenterY = 14, 8
-	rouletteOpenWarn                 = 40 * time.Second // ROULETTE_STANDBY1
-	rouletteOpenClose                = 60 * time.Second // 剩下 20 秒倒数完
-	rouletteStandby                  = 3 * time.Second
+	rouletteOpenWarn                 = 42 * time.Second // 原版主持人每 3 秒检查，严格超过 40 秒才第一次提醒
+	rouletteOpenClose                = 72 * time.Second // 原版从 30 每 3 秒减 2，倒数到 10 才停止下注
+	rouletteStandby                  = 6 * time.Second // 原版倒数 10 到 6：两个 3 秒循环后开始
 	rouletteSettleWait               = 3 * time.Second
 )
 
@@ -181,7 +181,7 @@ var rouletteSpotTable = func() []struct {
 	return out
 }()
 
-// rouletteCorners 是扑满乌力绕圈的四个角（npc 参数 roulette= 的四点，资料缺；照 WalkStart 的顺序推定为左上、左下、右下、右上）。
+// rouletteCorners 是原版 roulette01.arg 的四个目标角，顺序与 WalkStart 完全相同。
 var rouletteCorners = [4][2]int{{7, 5}, {7, 11}, {22, 11}, {22, 5}}
 
 // rouletteStartRip 是 ResetDataStart 的 WalkStart：从第几个角出发、顺（1，往下一个角）还是逆（0）。
@@ -194,6 +194,7 @@ type rouletteGame struct {
 	warned      bool
 	route       [][2]int // 要依序走到的角（第一个是出发的角）
 	wp, left    int
+	nextStep    time.Time // 原版扑满乌力每 50ms 移动一步
 }
 
 func (w *World) newRoulette(now time.Time) *rouletteGame {
@@ -216,17 +217,25 @@ func (w *World) rouletteRunSteps() int {
 }
 
 // rouletteStart 是 ResetDataStart：挑一个角出发，之后照方向一个角一个角绕（排 32 个角，_OTHER_ROUND 的 TestPointData）。
-func (w *World) rouletteStart(g *rouletteGame) {
-	k := w.rnd.IntN(4)
-	step := 3 // 逆向：往前一个角
-	if rouletteStartRip[k] == 1 {
+func rouletteRoute(start int) [][2]int {
+	if start < 0 || start >= len(rouletteCorners) {
+		return nil
+	}
+	step := 3 // rip=0：逆向，往前一个角
+	if rouletteStartRip[start] == 1 {
 		step = 1
 	}
-	g.route = [][2]int{rouletteCorners[k]}
+	route := make([][2]int, 0, 32)
 	for range 32 {
-		k = (k + step) % 4
-		g.route = append(g.route, rouletteCorners[k])
+		start = (start + step) % 4
+		route = append(route, rouletteCorners[start])
 	}
+	return route
+}
+
+func (w *World) rouletteStart(g *rouletteGame) {
+	start := w.rnd.IntN(4)
+	g.route = rouletteRoute(start) // 原版从中央出发，第一目标是随机起点之后的下一个角
 	g.wp = 0
 	g.left = w.rouletteRunSteps()
 }
@@ -252,16 +261,21 @@ func (w *World) rouletteTick(g *rouletteGame, now time.Time) {
 		if now.Sub(g.at) >= rouletteStandby {
 			w.rouletteStart(g)
 			w.casinoSay(fl, g.master, "扑满乌力出发了！", colorYellow)
-			g.phase, g.at = 2, now
+			g.phase, g.at, g.nextStep = 2, now, now.Add(50*time.Millisecond)
 		}
 	case 2:
+		if now.Before(g.nextStep) {
+			return
+		}
 		pig := g.pig
 		t := g.route[g.wp]
 		if pig.x == t[0] && pig.y == t[1] { // 到了这个角：换下一个角（这一圈不走）
 			if g.wp+1 < len(g.route) {
 				g.wp++
+				g.nextStep = now.Add(50 * time.Millisecond)
 			} else {
 				g.left = 0
+				g.nextStep = now.Add(50 * time.Millisecond)
 			}
 			return
 		}
@@ -272,6 +286,7 @@ func (w *World) rouletteTick(g *rouletteGame, now time.Time) {
 		}
 		g.left--
 		w.casinoStep(pig, t[0], t[1])
+		g.nextStep = now.Add(50 * time.Millisecond)
 	case 3:
 		if now.Sub(g.at) >= rouletteSettleWait {
 			w.rouletteSettle(g, g.pig.x, g.pig.y)
