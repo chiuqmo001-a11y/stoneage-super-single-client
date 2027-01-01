@@ -13,14 +13,12 @@ import (
 // 最后一段直线（showstop）不会再停。三只都到终点后宣布第一名、发积分，30 秒后换下一组宠物开下一局。
 // 原版宠物 20–100 ms 走一步，这里随世界的 200 ms 时钟一步；停顿的时间照原版。
 //
-// 赛道（推定）：原版宠物的路线（routeto=）在参数档里，资料缺。地图上中间押注区外面有一圈围起来、玩家进不去的跑道
-// （右边 x33–37、上面 y7–11、左边 x13–17），这里让三只宠物各跑一条跑道：从右边往上、沿上面往左、再沿左边往下到终点。
-// 外圈的起点、终点都往前挪，三条跑道一样长（56 步）。
+// 赛道依原版 7005 的三个 routeto 路线：右侧起跑、向上、沿上方转向左侧，再沿左侧抵达终点。
 
 const (
 	raceDropStake = 120 * time.Second // PETRACEDROPSTAKETIME
 	raceShowWin   = 30 * time.Second  // PETRACESHOWWIN
-	raceStretchY  = 22                // 最后一段直线：左边往下走到 y ≥ 22 后不再停（showstopx/showstopy 的推定值）
+	raceStretchY  = 30                // 抵达原版 showstop 区（y=30）后，最后直线不再触发停顿
 )
 
 type racePetGroup struct {
@@ -61,11 +59,17 @@ var racePetGroups = []racePetGroup{
 
 var raceStates = []string{"良好", "普通", "不佳", "未知"}
 
-// raceRoute 是第 k 只（0..2）的路线（推定，见上）：第 0 只走最内圈。
+// raceRoute 是原版 7005 每只宠物的起点与三个转向／终点座标。
 func raceRoute(k int) [][2]int {
-	d := k + 1
-	y0 := 33 - 2*d
-	return [][2]int{{32 + d, y0}, {32 + d, 12 - d}, {18 - d, 12 - d}, {18 - d, y0}}
+	routes := [3][][2]int{
+		{{33, 33}, {33, 12}, {18, 11}, {17, 33}},
+		{{35, 26}, {35, 10}, {16, 9}, {15, 33}},
+		{{37, 18}, {37, 8}, {14, 7}, {13, 33}},
+	}
+	if k < 0 || k >= len(routes) {
+		return nil
+	}
+	return routes[k]
 }
 
 type raceGame struct {
