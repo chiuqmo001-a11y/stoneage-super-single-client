@@ -138,3 +138,28 @@ func TestNpcArgAndWindows(t *testing.T) {
 	}
 	t.Logf("NPC 功能：%v", counts)
 }
+
+func TestGBKAcceptsUTF8AndLegacyGBK(t *testing.T) {
+	if got := GBK([]byte("游乐场职员")); got != "游乐场职员" {
+		t.Fatalf("UTF-8 NPC 名称被错误解码：%q", got)
+	}
+	if got := GBK([]byte{0xd6, 0xd0, 0xce, 0xc4}); got != "中文" {
+		t.Fatalf("旧版 GBK 资料解码错误：%q", got)
+	}
+}
+
+func TestEdenCasinoStaffText(t *testing.T) {
+	g := loadReal(t)
+	foundName, foundDialogue := false, false
+	for _, n := range g.NPCs[7002] {
+		if n.Name == "游乐场职员" {
+			foundName = true
+		}
+		if n.Name == "游乐场兔女郎" && strings.Contains(n.Text, "运气") {
+			foundDialogue = true
+		}
+	}
+	if !foundName || !foundDialogue {
+		t.Fatalf("伊甸园员工名称/对话未正确载入：name=%v dialogue=%v", foundName, foundDialogue)
+	}
+}
