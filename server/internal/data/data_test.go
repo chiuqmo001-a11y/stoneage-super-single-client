@@ -99,6 +99,7 @@ func TestLoadItems(t *testing.T) {
 	if meat == nil || meat.Name != "小块肉" || meat.UseFunc != "ITEM_useRecovery" || meat.Argument != "体20" || meat.Target != 1 {
 		t.Fatalf("小块肉不对：%+v", meat)
 	}
+	if meat.Type == ItemDish && meat.MaxPile != 999 { t.Fatalf("料理类回复道具应可堆叠至 999：%+v", meat) }
 	// 贝诺美斯（猛毒的精灵）的毒抗性 +10
 	if items[1].Resist[0] != [2]int{10, 10} {
 		t.Fatalf("抗性栏位不对：%+v", items[1].Resist)
