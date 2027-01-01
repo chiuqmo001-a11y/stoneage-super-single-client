@@ -269,7 +269,7 @@ func TestRouletteRound(t *testing.T) {
 		w.Do(func() {
 			clock = clock.Add(d)
 			w.now = func() time.Time { return clock }
-			w.tickCasino()
+			w.tickRoulette()
 		})
 	}
 	advance(71 * time.Second)
