@@ -644,7 +644,7 @@ func TestDiceRound(t *testing.T) {
 	}
 }
 
-// 整局竞速：2 分钟后开跑，三只都到终点，第一名的押注拿回 4 分，30 秒后换一组宠物。
+// 竞速宠物移动间隔：核对原版 20–100ms 随机步进。
 func TestRacePetMoveInterval(t *testing.T) {
 	w, _, _ := setup(t)
 	_, _ = casinoPlayer(t, w, "race-interval", casinoFloorRace, 22, 20, 0, 0)
@@ -697,6 +697,7 @@ func TestRaceRoutes(t *testing.T) {
 	}
 }
 
+// 整局竞速：2 分钟后开跑，三只都到终点，第一名的押注拿回 4 分，30 秒后换一组宠物。
 func TestRaceRound(t *testing.T) {
 	w, _, _ := setup(t)
 	id, cl := casinoPlayer(t, w, "racer4", casinoFloorRace, 22, 20, moveDir(0, 1), 0)
