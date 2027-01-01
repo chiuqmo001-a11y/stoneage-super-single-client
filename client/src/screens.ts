@@ -84,11 +84,22 @@ export class LoginScreen implements Screen {
 
   frame() {
     const ui = this.app.ui;
-    // 保留原版完整登入背景（含左右已調整裝飾），只在帳號／密碼輸入區後方覆蓋自訂底圖。
-    ui.image(CG.ID_PASS, 400, 300);
+    // 自訂圖取代中央 800×600 登入底圖；左右裝飾由 index.html 的 stage 偽元素獨立繪製，不受影響。
+    // IMG_0402.webp 為 16:9，採等比例 cover 填滿 4:3 畫布，左右各裁切約 100px，避免拉伸。
     if (this.loginBackdrop) {
-      const w = 164;
-      ui.quads.push({ tex: this.loginBackdrop, x: 372, y: 220, u: 0, v: 0, w: this.loginBackdrop.w, h: this.loginBackdrop.h, scale: w / this.loginBackdrop.w });
+      const scale = 600 / this.loginBackdrop.h;
+      const drawW = this.loginBackdrop.w * scale;
+      ui.quads.push({
+        tex: this.loginBackdrop,
+        x: (800 - drawW) / 2, y: 0,
+        u: 0, v: 0, w: this.loginBackdrop.w, h: this.loginBackdrop.h,
+        scale,
+      });
+      // 底圖換掉後，仍以原版獨立按鈕資源保留登入／退出按鈕外觀。
+      ui.image(CG.ID_PASS_OK, 382, 342);
+      ui.image(CG.ID_PASS_QUIT, 457, 391);
+    } else {
+      ui.image(CG.ID_PASS, 400, 300);
     }
     if (this.dialog) { this.dialogFrame(); return; }
     // 输入框所在的横条，点击时把焦点给对应输入框（精确对齐 42053 底图灰框 x=396..511）
