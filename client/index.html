@@ -9,14 +9,19 @@
   html, body { height: 100%; }
   body { margin: 0; background: #000; color: #e8e8ea; font: 14px system-ui, sans-serif; overflow: hidden;
     display: flex; align-items: center; justify-content: center; }
-  .stage { position: relative; width: min(100vw, calc(100vh * 16 / 9)); width: min(100vw, calc(100dvh * 16 / 9)); aspect-ratio: 16 / 9; }
+  .stage { position: relative; width: min(100vw, calc(100vh * 16 / 9)); width: min(100vw, calc(100dvh * 16 / 9)); aspect-ratio: 16 / 9; background: #10100e; }
+  /* 左右装饰背景只占画布两侧留白；中央 4:3 游戏区域保持原尺寸与比例。 */
+  .side-art { position: absolute; top: 0; bottom: 0; width: 12.5%; z-index: 0;
+    background-repeat: no-repeat; background-size: 100% 100%; pointer-events: none; }
+  .side-art.left { left: 0; background-image: url("/assets/images/stoneage-side-left.jpg"); }
+  .side-art.right { right: 0; background-image: url("/assets/images/stoneage-side-right.jpg"); }
   /* 外挂展开时：右边让出外挂面板的宽度，游戏画面在剩下的空间里置中，和外挂之间至少留 24 像素 */
   @media (min-width: 1120px) {
     body.assa-open { justify-content: center; padding-right: var(--assa-reserve, 464px); }
     body.assa-open .stage { width: min(calc(100vw - var(--assa-reserve, 464px) - 48px), calc(100dvh * 4 / 3)); }
   }
   /* 外框维持 16:9；游戏本体与覆盖层保留原始 4:3 比例，避免画布内所有功能图示被横向拉伸 */
-  .stage canvas { display:block; position:absolute; left:12.5%; top:0; transform:none; width:75%; height:100%; aspect-ratio:auto; outline:none; }
+  .stage canvas { display:block; position:absolute; z-index:1; left:12.5%; top:0; transform:none; width:75%; height:100%; aspect-ratio:auto; outline:none; }
   /* 覆蓋層與主畫布共用同一個置中 4:3 尺寸，避免 UI 座標與遊戲畫面錯位 */
   #overlay { pointer-events: none; }
   /* ?debug 的数据：独立一层盖在画面上面，自带深色底，不会被游戏的字和图盖住 */
@@ -27,6 +32,8 @@
 </head>
 <body>
 <div class="stage">
+  <div class="side-art left" aria-hidden="true"></div>
+  <div class="side-art right" aria-hidden="true"></div>
   <canvas id="view" width="800" height="600" tabindex="0"></canvas>
   <canvas id="overlay" width="800" height="600"></canvas>
 </div>
