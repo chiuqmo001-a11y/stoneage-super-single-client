@@ -272,7 +272,7 @@ func TestRouletteRound(t *testing.T) {
 			w.tickCasino()
 		})
 	}
-	advance(61 * time.Second)
+	advance(71 * time.Second)
 	var phase int
 	w.Do(func() { phase = w.casino().roulette.phase })
 	if phase != 1 || !casinoHeard(cl.take(), "停止下注") {
