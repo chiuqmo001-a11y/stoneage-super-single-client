@@ -446,17 +446,20 @@ export class InputBox {
   private canvas: HTMLCanvasElement;
   private rect: [number, number, number, number];
   private placed = ""; // 上次写进样式的位置（没变就不再写，免得每帧改样式让浏览器重排）
+  private minHitHeight: number;
 
-  constructor(canvas: HTMLCanvasElement, x: number, y: number, w: number, h: number, opts: { password?: boolean; maxLength?: number } = {}) {
+  constructor(canvas: HTMLCanvasElement, x: number, y: number, w: number, h: number, opts: { password?: boolean; maxLength?: number; minHitHeight?: number } = {}) {
     this.canvas = canvas;
     this.rect = [x, y, w, h];
+    this.minHitHeight = opts.minHitHeight ?? 0;
     const el = document.createElement("input");
     el.type = opts.password ? "password" : "text";
     if (opts.maxLength) el.maxLength = opts.maxLength;
     el.autocomplete = "off";
     el.spellcheck = false;
     Object.assign(el.style, {
-      position: "absolute", background: "transparent", border: "0", outline: "none", padding: "0",
+      position: "absolute", zIndex: "100", pointerEvents: "auto", touchAction: "manipulation",
+      background: "transparent", border: "0", outline: "none", padding: "0", boxSizing: "border-box",
       color: FONT.WHITE, fontFamily: FONT_FAMILY, textShadow: "1px 1px 0 #000", caretColor: "#fff",
     });
     canvas.parentElement!.append(el);
@@ -472,9 +475,11 @@ export class InputBox {
     const key = `${left}|${top}|${k}`;
     if (key === this.placed) return;
     this.placed = key;
+    const visualHeight = h * k;
+    const hitHeight = Math.max(visualHeight, this.minHitHeight);
     Object.assign(this.el.style, {
-      left: `${left + x * k}px`, top: `${top + y * k}px`,
-      width: `${w * k}px`, height: `${h * k}px`, lineHeight: `${h * k}px`, fontSize: `${FONT_SIZE * k}px`,
+      left: `${left + x * k}px`, top: `${top + y * k - (hitHeight - visualHeight) / 2}px`,
+      width: `${w * k}px`, height: `${hitHeight}px`, lineHeight: `${hitHeight}px`, fontSize: `${FONT_SIZE * k}px`,
     });
   }
 
