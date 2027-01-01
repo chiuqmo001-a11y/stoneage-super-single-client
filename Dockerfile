@@ -2,6 +2,7 @@
 FROM node:24-bookworm-slim AS client-build
 WORKDIR /src
 COPY client/ ./client/
+COPY IMG_0402.webp ./client/IMG_0402.webp
 RUN node client/build.mjs
 
 # Build the Go game server with the version required by server/go.mod.
@@ -20,6 +21,7 @@ COPY config.yaml ./config.yaml
 COPY gamedata/ ./gamedata/
 COPY assets/ ./assets/
 COPY --from=client-build /src/client/index.html ./client/index.html
+COPY --from=client-build /src/client/IMG_0402.webp ./client/IMG_0402.webp
 COPY --from=client-build /src/client/stoneage-side-left.jpeg.JPG ./client/stoneage-side-left.jpeg.JPG
 COPY --from=client-build /src/client/stoneage-side-right.jpeg.JPG ./client/stoneage-side-right.jpeg.JPG
 COPY --from=client-build /src/client/dist/ ./client/dist/
