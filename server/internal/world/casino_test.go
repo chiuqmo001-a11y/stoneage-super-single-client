@@ -678,6 +678,50 @@ func TestLotteryTicketPrice(t *testing.T) {
 }
 
 // 押注期间可以把自己押的彩卷捡回来，退回扣的积分；停止下注后就捡不回来。
+func TestCasinoSwitchFloorDiscardsOldStake(t *testing.T) {
+	w, _, _ := setup(t)
+	down := moveDir(0, 1)
+	id, cl := casinoPlayer(t, w, "casino-switch", casinoFloorRoul, 21, 14, down, 2)
+	w.Do(func() {
+		st := w.casino()
+		st.open[casinoFloorRoul] = true
+		st.open[casinoFloorRace] = true
+		w.setGamblePoints(w.players[id], 10)
+	})
+	w.ItemDrop(id, ticketSlot(w, id)) // 轮盘下注：-1
+	cl.take()
+	w.Do(func() {
+		w.placeOnFloor(w.players[id], casinoFloorRace, 22, 20, down)
+	})
+	w.ItemDrop(id, ticketSlot(w, id)) // 切换到竞速场：旧押注作废，再押 -2
+	cl.take()
+	if got := w.testPoints(id); got != 7 {
+		t.Fatalf("跨赌场下注后应为 10-1-2=7 分，实际 %d", got)
+	}
+	var oldMarkers, oldStake, oldMarkOf int
+	w.Do(func() {
+		st := w.casino()
+		oldMarkers = len(st.markers[casinoFloorRoul])
+		if st.stakes[id] != nil && st.stakes[id].floor == casinoFloorRoul {
+			oldStake = len(st.stakes[id].types)
+		}
+		for _, info := range st.markOf {
+			if info.owner == id {
+				oldMarkOf++
+			}
+		}
+	})
+	if oldMarkers != 0 || oldStake != 0 || oldMarkOf != 1 {
+		t.Fatalf("切换赌场后旧轮盘彩卷必须清除，只保留新押注：markers=%d oldStake=%d ownedMarks=%d", oldMarkers, oldStake, oldMarkOf)
+	}
+	w.Do(func() { w.placeOnFloor(w.players[id], casinoFloorRoul, 21, 14, down) })
+	w.PickUp(id, down)
+	cl.take()
+	if got := w.testPoints(id); got != 7 || ticketCount(w, id) != 0 {
+		t.Fatalf("旧房间作废的彩卷不可再拾回套利：积分 %d、彩卷 %d", got, ticketCount(w, id))
+	}
+}
+
 func TestCasinoPickBack(t *testing.T) {
 	w, _, _ := setup(t)
 	down := moveDir(0, 1)
