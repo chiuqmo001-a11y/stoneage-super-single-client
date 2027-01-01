@@ -306,7 +306,17 @@ export class FieldPanel {
     root.style.width = `${width}px`;
     root.style.left = "4px";
     const top = Math.max(6, Math.min(r.top + 6, window.innerHeight - Math.min(window.innerHeight * .78, 520) - 6));
-    root.style.top = `${top + 42}px`;
+    const menuTop = top + 42;
+    root.style.top = `${menuTop}px`;
+    // 展開選單時，將可視區底部限制在搖桿上緣；選單本身維持 overflow-y，
+    // 因此底部項目不會被搖桿蓋住，仍可上下滑動瀏覽所有功能。
+    const stick = document.getElementById("sa-mobile-joystick");
+    const stickRect = stick && getComputedStyle(stick).display !== "none" ? stick.getBoundingClientRect() : null;
+    const safeBottom = stickRect ? Math.max(8, window.innerHeight - stickRect.top + 8) : 8;
+    const available = Math.max(96, window.innerHeight - menuTop - safeBottom - 8);
+    root.style.maxHeight = `${Math.min(window.innerHeight * .78, available)}px`;
+    root.style.overflowY = "auto";
+    root.style.webkitOverflowScrolling = "touch";
     const systemButton = document.getElementById("sa-system-shortcut") as HTMLButtonElement | null;
     if (systemButton) systemButton.style.top = `${top}px`;
     const buttons = Array.from(root.querySelectorAll("button")) as HTMLButtonElement[];
