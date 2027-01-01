@@ -908,6 +908,40 @@ func TestLotteryTicketPrice(t *testing.T) {
 }
 
 // 押注期间可以把自己押的彩卷捡回来，退回扣的积分；停止下注后就捡不回来。
+// 登出時未結算的押注作废；積分不退、地上彩卷清除，避免重登領取舊局獎金。
+func TestCasinoLogoutForfeitsStake(t *testing.T) {
+	w, _, _ := setup(t)
+	down := moveDir(0, 1)
+	id, cl := casinoPlayer(t, w, "casino-logout", casinoFloorRace, 22, 20, down, 1)
+	w.Do(func() {
+		w.casino().open[casinoFloorRace] = true
+		w.setGamblePoints(w.players[id], 10)
+	})
+	w.ItemDrop(id, ticketSlot(w, id))
+	cl.take()
+	if got := w.testPoints(id); got != 8 {
+		t.Fatalf("下注後應先扣 2 分，實際 %d", got)
+	}
+	w.Leave(id, cl)
+	var stakeExists, markerExists, markExists bool
+	w.Do(func() {
+		st := w.casino()
+		stakeExists = st.stakes[id] != nil
+		markerExists = len(st.markers[casinoFloorRace]) != 0
+		for _, info := range st.markOf {
+			if info.owner == id {
+				markExists = true
+			}
+		}
+	})
+	if stakeExists || markerExists || markExists {
+		t.Fatalf("登出後舊押注必須清除：stake=%v markers=%v markOf=%v", stakeExists, markerExists, markExists)
+	}
+	if got := w.testPoints(id); got != 8 {
+		t.Fatalf("登出作廢押注不應退回已扣積分，實際 %d", got)
+	}
+}
+
 func TestCasinoSwitchFloorDiscardsOldStake(t *testing.T) {
 	w, _, _ := setup(t)
 	down := moveDir(0, 1)
