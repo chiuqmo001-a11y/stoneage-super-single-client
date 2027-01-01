@@ -301,7 +301,7 @@ func TestRouletteRound(t *testing.T) {
 	if phase != 1 || !casinoHeard(cl.take(), "停止下注") {
 		t.Fatalf("72 秒后应停止下注：phase %d", phase)
 	}
-	advance(4 * time.Second)
+	advance(7 * time.Second)
 	var beforeX, beforeY, afterX, afterY int
 	w.Do(func() { beforeX, beforeY = w.casino().roulette.pig.x, w.casino().roulette.pig.y })
 	advance(49 * time.Millisecond)
