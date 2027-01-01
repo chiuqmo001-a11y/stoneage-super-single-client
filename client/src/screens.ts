@@ -72,7 +72,7 @@ export class LoginScreen implements Screen {
     this.id = new InputBox(this.app.canvas, 398, 242, 112, 17, { maxLength: 16, minHitHeight: 28 });
     this.pass = new InputBox(this.app.canvas, 398, 273, 112, 17, { password: true, maxLength: 64, minHitHeight: 28 });
     // 登入欄位改成白底黑字與黑色外框，讓新底圖上也能清楚辨識。
-    for ( (const box of [this.id, this.pass]) ) {
+    for (const box of [this.id, this.pass]) {
       Object.assign(box.el.style, {
         background: "#ffffff", border: "1px solid #000000", borderRadius: "0",
         color: "#000000", textShadow: "none", caretColor: "#000000",
