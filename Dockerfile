@@ -20,6 +20,8 @@ COPY config.yaml ./config.yaml
 COPY gamedata/ ./gamedata/
 COPY assets/ ./assets/
 COPY --from=client-build /src/client/index.html ./client/index.html
+COPY --from=client-build /src/client/stoneage-side-left.jpeg.JPG ./client/stoneage-side-left.jpeg.JPG
+COPY --from=client-build /src/client/stoneage-side-right.jpeg.JPG ./client/stoneage-side-right.jpeg.JPG
 COPY --from=client-build /src/client/dist/ ./client/dist/
 COPY --from=server-build /out/saserver ./bin/saserver
 
