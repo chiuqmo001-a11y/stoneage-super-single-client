@@ -551,7 +551,7 @@ func TestGambleBank(t *testing.T) {
 // 彩卷兑换员照原版卖 100 石币一张、不要声望。
 func TestLotteryTicketPrice(t *testing.T) {
 	w, _, _ := setup(t)
-	for _, fl := range []int{casinoFloorRoul, casinoFloorRace} {
+	for _, fl := range []int{gambleBankFloor, casinoFloorRace} {
 		var shop *entity
 		w.Do(func() {
 			for _, e := range w.floors[fl] {
