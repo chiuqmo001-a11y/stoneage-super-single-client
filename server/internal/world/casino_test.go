@@ -305,15 +305,15 @@ func TestRoulettePayoutTable(t *testing.T) {
 		t.Fatalf("00 应属于横列 2，实际 +%d", got)
 	}
 	x := rouletteTrack[[2]int{7, 5}]
-	for _, bet := range []int{roulRed, roulGreen, roulOdd, roulEven, roul00, roulRow1, roulRow2, roulRow3, roulLow, roulHigh, 11, 42, roulDoubleK + (11 << 16) + 42} {
+	for _, bet := range []int{roulRed, roulGreen, roulOdd, roulEven, roul00, roulRow1, roulRow2, roulRow3, roulLow, roulHigh, 11, 42, (11 << 16) + 42} {
 		if got, _ := rouletteWin(x, bet); got != 0 {
 			t.Errorf("X 通杀格不应有任何中奖类型，押 %d 却 +%d", bet, got)
 		}
 	}
-	if got, _ := rouletteWin(rouletteNumEnd(1), roulDoubleK+(11<<16)+42); got != 10 {
+	if got, _ := rouletteWin(rouletteNumEnd(1), (11<<16)+42); got != 10 {
 		t.Fatalf("双号包含本局号码应 +10，实际 %d", got)
 	}
-	if got, _ := rouletteWin(rouletteNumEnd(1), roulDoubleK+(13<<16)+42); got != 0 {
+	if got, _ := rouletteWin(rouletteNumEnd(1), (13<<16)+42); got != 0 {
 		t.Fatalf("双号未包含本局号码不应中奖，实际 %d", got)
 	}
 }
