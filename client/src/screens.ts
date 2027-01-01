@@ -239,10 +239,18 @@ export class LoginScreen implements Screen {
   }
 
   private sayLogin(text: string) {
+    // DOM 輸入框位於 Canvas 上層；顯示登入錯誤訊息時先暫時隱藏，
+    // 避免帳號／密碼欄位遮住畫布上的訊息視窗。
     this.id?.el.blur();
     this.pass?.el.blur();
+    if (this.id) this.id.el.style.display = "none";
+    if (this.pass) this.pass.el.style.display = "none";
     this.msgOpen = true;
-    this.app.message(text, () => { this.msgOpen = false; });
+    this.app.message(text, () => {
+      this.msgOpen = false;
+      if (this.id) this.id.el.style.display = "";
+      if (this.pass) this.pass.el.style.display = "";
+    });
   }
 
   private async submit(kind: "Login") {
