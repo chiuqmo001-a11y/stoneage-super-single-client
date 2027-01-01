@@ -784,6 +784,7 @@ function reloadIfStale() {
 }
 
 const keys = new Set<string>();
+const joystickKeys = new Set<string>(); // 手機虛擬搖桿方向，與實體鍵盤方向合併
 const keyPressed = new Set<string>(); // 本帧刚按下的键
 /** 心情图示（oft/sys2.cpp：Alt + 键 → SPR_*）：Q 爱心 W 心碎 E 剪刀 R 石头 T 布 Y 尖叫 U 问号 I 青筋 O 乌云 P 汗 A 沉默 S 睡觉 D 咖啡 F 灯泡 G 强调 H 钱 J PK */
 const MIND_KEYS: Record<string, number> = { q: 101296, w: 101297, e: 101300, r: 101301, t: 101302, y: 101299, u: 101289, i: 101292, o: 101293, p: 101298,
@@ -819,11 +820,65 @@ addEventListener("keyup", (e) => keys.delete(e.key));
 addEventListener("blur", () => keys.clear());
 
 function keyDir(): number {
-  const u = keys.has("ArrowUp"), d = keys.has("ArrowDown"), l = keys.has("ArrowLeft"), r = keys.has("ArrowRight");
+  const held = (key: string) => keys.has(key) || joystickKeys.has(key);
+  const u = held("ArrowUp"), d = held("ArrowDown"), l = held("ArrowLeft"), r = held("ArrowRight");
   if (u && r) return 5; if (u && l) return 3; if (d && r) return 7; if (d && l) return 1;
   if (u) return 4; if (d) return 0; if (l) return 2; if (r) return 6;
   return -1;
 }
+
+ 
+// 手機虛擬搖桿：固定在遊戲畫面左下角，方向直接共用鍵盤移動邏輯（八方向）。
+const mobileStick = document.createElement("div");
+mobileStick.id = "sa-mobile-joystick";
+mobileStick.style.cssText = "position:fixed;z-index:2147483000;width:124px;height:124px;border-radius:50%;background:radial-gradient(circle,rgba(65,85,105,.42) 0 36%,rgba(20,28,38,.62) 38% 100%);border:2px solid rgba(230,240,255,.58);box-shadow:0 2px 12px #0008;touch-action:none;user-select:none;-webkit-user-select:none;display:none;pointer-events:auto";
+const stickKnob = document.createElement("div");
+stickKnob.style.cssText = "position:absolute;width:48px;height:48px;left:36px;top:36px;border-radius:50%;background:linear-gradient(145deg,rgba(245,248,255,.94),rgba(125,145,170,.86));border:2px solid rgba(255,255,255,.85);box-shadow:0 2px 7px #0009;pointer-events:none";
+mobileStick.appendChild(stickKnob);
+document.body.appendChild(mobileStick);
+let stickPointer: number | null = null;
+function clearStick() {
+  joystickKeys.clear();
+  stickPointer = null;
+  stickKnob.style.transform = "translate(0px,0px)";
+}
+function moveStick(e: PointerEvent) {
+  const r = mobileStick.getBoundingClientRect(), cx = r.left + r.width / 2, cy = r.top + r.height / 2;
+  let dx = e.clientX - cx, dy = e.clientY - cy;
+  const max = 38, distance = Math.hypot(dx, dy);
+  if (distance > max) { dx = dx / distance * max; dy = dy / distance * max; }
+  stickKnob.style.transform = `translate(${dx}px,${dy}px)`;
+  const nx = dx / max, ny = dy / max, dead = 0.28;
+  joystickKeys.clear();
+  if (nx > dead) joystickKeys.add("ArrowRight");
+  else if (nx < -dead) joystickKeys.add("ArrowLeft");
+  if (ny > dead) joystickKeys.add("ArrowDown");
+  else if (ny < -dead) joystickKeys.add("ArrowUp");
+}
+mobileStick.addEventListener("pointerdown", (e) => {
+  e.preventDefault(); e.stopPropagation();
+  stickPointer = e.pointerId;
+  mobileStick.setPointerCapture(e.pointerId);
+  moveStick(e);
+});
+mobileStick.addEventListener("pointermove", (e) => {
+  if (stickPointer === e.pointerId) { e.preventDefault(); moveStick(e); }
+});
+for (const eventName of ["pointerup", "pointercancel", "lostpointercapture"] as const) {
+  mobileStick.addEventListener(eventName, (e) => {
+    if (stickPointer === e.pointerId) clearStick();
+  });
+}
+function updateMobileStick() {
+  const visible = navigator.maxTouchPoints > 0 && screen instanceof FieldScreen && !!field?.self && !battle && !modal && !typingInDom();
+  mobileStick.style.display = visible ? "block" : "none";
+  if (visible) {
+    const r = canvas.getBoundingClientRect();
+    mobileStick.style.left = `${Math.round(r.left + 10)}px`;
+    mobileStick.style.top = `${Math.round(r.bottom - 134)}px`;
+  } else if (stickPointer !== null) clearStick();
+}
+addEventListener("resize", updateMobileStick);
 
 let activeMenus: Menus | null = null; // 地图画面的菜单（NPC 窗口画完后要补画 ESC 系统菜单）
 class FieldScreen implements Screen {
@@ -1353,6 +1408,7 @@ function runFrame(now: number) {
   if (!(screen instanceof FieldScreen) && !battle) updatePalette(now, 0); // 登录画面固定用 0 号调色板（PaletteChange(DEF_PAL)）
   try {
     screen.frame(now);
+    updateMobileStick();
     if (battle?.quick) battle.quickFrame(now); // 快速战斗：画面还是地图，战斗在背后一口气打完
   } catch (e) {
     // 场景更新异常原本只写入控制台；同步显示在画布外，便于手机端直接回报。
