@@ -626,7 +626,7 @@ func TestPSDealSacrificePick(t *testing.T) {
 		p.pets.Pets = [PetSlots]*Pet{a, b, cc, nil, nil}
 		p.pets.Battle, p.pets.Ride = 0, 1 // 第 1 只出战、第 2 只骑乘：只剩第 3 只能交
 		r := psAllRideCertsV2[0]          // 左迪洛斯证
-		w.psOffer(p, func(picks []int) psDealPlan { return w.planRideCert(p, r, picks) })
+		w.psOffer(p, func(picks []int) psDealPlan { return w.planRideCert(p, r) })
 		if pv := psTestPreview(p); !strings.Contains(pv, "#3") || strings.Contains(pv, "#1") || strings.Contains(pv, "#2") {
 			t.Fatalf("出战、骑乘的不在候选里，只有一只能交时直接预览那一只：%q（窗口 %+v）", pv, p.window)
 		}
@@ -634,7 +634,7 @@ func TestPSDealSacrificePick(t *testing.T) {
 
 		// 两只能交：先挑
 		p.pets.Ride = -1
-		w.psOffer(p, func(picks []int) psDealPlan { return w.planRideCert(p, r, picks) })
+		w.psOffer(p, func(picks []int) psDealPlan { return w.planRideCert(p, r) })
 		if p.window == nil || p.window.seq != psSeqDealPick || strings.Contains(p.window.text, "#1 ") || !strings.Contains(p.window.text, "#2 ") || !strings.Contains(p.window.text, "#3 ") {
 			t.Fatalf("两只能交时应先让玩家挑（不含出战的 #1）：%+v", p.window)
 		}
@@ -652,7 +652,7 @@ func TestPSDealSacrificePick(t *testing.T) {
 		p.pets.Pets = [PetSlots]*Pet{a, nil, nil, nil, nil}
 		p.pets.Battle, p.pets.Ride = 0, -1
 		cl.take()
-		w.psOffer(p, func(picks []int) psDealPlan { return w.planRideCert(p, r, picks) })
+		w.psOffer(p, func(picks []int) psDealPlan { return w.planRideCert(p, r) })
 		if p.psPending != nil || p.pets.Pets[0] != a {
 			t.Fatal("只有出战宠符合时不该进预览，更不能交出")
 		}
