@@ -15,8 +15,8 @@ import (
 const (
 	rouletteCenterX, rouletteCenterY = 14, 8
 	rouletteOpenWarn                 = 40 * time.Second // ROULETTE_STANDBY1
-	rouletteOpenClose                = 60 * time.Second // 剩下 20 秒倒数完
-	rouletteStandby                  = 3 * time.Second
+	rouletteOpenClose                = 70 * time.Second // 原版每 3 秒倒数 2 格：40 秒提醒，70 秒停止下注
+	rouletteStandby                  = 6 * time.Second // 原版从停止下注倒数 10 到开始倒数 6，间隔两个 3 秒循环
 	rouletteSettleWait               = 3 * time.Second
 )
 
