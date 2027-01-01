@@ -71,6 +71,13 @@ export class LoginScreen implements Screen {
     //   会员密码: raw x=316..431, y=213..229 -> 800×600: x=396..511, y=273..289 (w=116, h=17)
     this.id = new InputBox(this.app.canvas, 398, 242, 112, 17, { maxLength: 16, minHitHeight: 28 });
     this.pass = new InputBox(this.app.canvas, 398, 273, 112, 17, { password: true, maxLength: 64, minHitHeight: 28 });
+    // 登入欄位改成白底黑字與黑色外框，讓新底圖上也能清楚辨識。
+    for ( (const box of [this.id, this.pass]) ) {
+      Object.assign(box.el.style, {
+        background: "#ffffff", border: "1px solid #000000", borderRadius: "0",
+        color: "#000000", textShadow: "none", caretColor: "#000000",
+      });
+    }
     for (const box of [this.id, this.pass]) box.el.addEventListener("keydown", (e) => {
       if (this.msgOpen || this.dialog) return;
       if (e.key === "Enter") { e.preventDefault(); if (box === this.id) this.pass.focus(); else this.submit("Login"); }
@@ -102,9 +109,16 @@ export class LoginScreen implements Screen {
       ui.image(CG.ID_PASS, 400, 300);
     }
     if (this.dialog) { this.dialogFrame(); return; }
-    // 输入框所在的横条，点击时把焦点给对应输入框（精确对齐 42053 底图灰框 x=396..511）
-    if (ui.hitBox(395, 241, 513, 260, "id", false) && ui.clicked("id")) this.id.focus();
-    if (ui.hitBox(395, 272, 513, 291, "pass", false) && ui.clicked("pass")) this.pass.focus();
+    // 帳號／密碼標籤：白底黑字；輸入框由 HTML input 繪製白底黑框。
+    ui.box(292, 238, 391, 263, "#ffffff", true);
+    ui.box(292, 238, 391, 263, "#000000", false);
+    ui.text(300, 244, "會員帳號：", "#000000");
+    ui.box(292, 269, 391, 294, "#ffffff", true);
+    ui.box(292, 269, 391, 294, "#000000", false);
+    ui.text(300, 275, "會員密碼：", "#000000");
+    // 點擊輸入區可直接取得焦點。
+    if (ui.hitBox(395, 238, 513, 263, "id", false) && ui.clicked("id")) this.id.focus();
+    if (ui.hitBox(395, 269, 513, 294, "pass", false) && ui.clicked("pass")) this.pass.focus();
     // 2.5 登录图 42053 本身已绘制 OK / QUIT 泡泡字样，不再叠加文字，仅保留精准悬停热区框！
     // 两个泡泡斜着叠在一起：以 y = 370 为界上下切开，热区不重叠（以前点 OK 的右下角会点到 QUIT，把账号密码清空）
     const ok = ui.hitBox(326, 314, 438, 370, "ok", true);
