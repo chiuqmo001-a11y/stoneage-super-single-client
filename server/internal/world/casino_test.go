@@ -128,6 +128,55 @@ func TestCasinoDropStake(t *testing.T) {
 }
 
 // 轮盘赛道 42 格、押注格的数目，与各种开奖的赔付。
+func TestRouletteBetSpotCoordinates(t *testing.T) {
+	// 逐格核对原版 char_item.c 的 casinomap（7003），避免只测总数却漏掉错位或错押类型。
+	want := map[[2]int]int{}
+	put := func(x, y, typ int) { want[[2]int{x, y}] = typ }
+	for _, v := range [][3]int{
+		{21, 15, 11}, {17, 15, 13}, {13, 15, 15}, {21, 21, 16}, {17, 21, 18},
+		{15, 21, 19}, {13, 21, 20}, {13, 18, 23}, {9, 21, 27}, {21, 18, 28},
+		{19, 15, 42}, {15, 15, 44}, {19, 21, 47}, {11, 15, 51}, {9, 15, 52},
+		{11, 18, 54}, {9, 18, 55}, {11, 21, 56}, {19, 18, 59}, {17, 18, 60},
+	} {
+		put(v[0], v[1], v[2])
+	}
+	for _, v := range [][3]int{
+		{17, 24, roulRed}, {16, 24, roulRed}, {17, 25, roulRed}, {16, 25, roulRed},
+		{14, 24, roulGreen}, {13, 24, roulGreen}, {14, 25, roulGreen}, {13, 25, roulGreen},
+		{11, 24, roulOdd}, {10, 24, roulOdd}, {11, 25, roulOdd}, {10, 25, roulOdd},
+		{20, 24, roulEven}, {19, 24, roulEven}, {20, 25, roulEven}, {19, 25, roulEven},
+		{8, 15, roulRow1}, {8, 18, roulRow2}, {8, 21, roulRow3},
+		{6, 15, roulLow}, {5, 15, roulLow}, {6, 16, roulLow}, {5, 16, roulLow},
+		{24, 15, roulHigh}, {23, 15, roulHigh}, {24, 16, roulHigh}, {23, 16, roulHigh},
+		{15, 18, roul00},
+	} {
+		put(v[0], v[1], v[2])
+	}
+	for _, v := range [][4]int{
+		{20, 15, 11, 42}, {18, 15, 13, 42}, {16, 15, 13, 44}, {14, 15, 15, 44},
+		{12, 15, 15, 51}, {10, 15, 52, 51}, {20, 18, 28, 59}, {18, 18, 60, 59},
+		{16, 18, 60, 75}, {14, 18, 23, 75}, {12, 18, 23, 54}, {10, 18, 55, 54},
+		{20, 21, 16, 47}, {18, 21, 18, 47}, {16, 21, 18, 19}, {14, 21, 20, 19},
+		{12, 21, 20, 56}, {10, 21, 27, 56},
+	} {
+		put(v[0], v[1], v[2]<<16+v[3])
+	}
+	got := casinoSpots[casinoFloorRoul]
+	if len(got) != len(want) {
+		t.Fatalf("原版轮盘押注格应有 %d 格，实际 %d", len(want), len(got))
+	}
+	for pos, typ := range want {
+		if actual, ok := got[pos]; !ok || actual.typ != typ {
+			t.Errorf("原版押注格 %v 应为类型 %d，实际 %+v（存在=%v）", pos, typ, actual, ok)
+		}
+	}
+	for pos, actual := range got {
+		if typ, ok := want[pos]; !ok || typ != actual.typ {
+			t.Errorf("多出或错配押注格 %v：类型 %d", pos, actual.typ)
+		}
+	}
+}
+
 func TestRouletteTables(t *testing.T) {
 	if len(rouletteTrack) != 42 {
 		t.Fatalf("赛道应有 42 格，实际 %d", len(rouletteTrack))
