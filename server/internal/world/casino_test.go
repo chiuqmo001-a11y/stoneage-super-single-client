@@ -778,6 +778,14 @@ func TestRaceRound(t *testing.T) {
 	if got := w.testPoints(id); got != 8 {
 		t.Fatalf("三只各押一张（10 − 6 = 4），第一名那张拿回 4：应为 8，实际 %d", got)
 	}
+	var winnerWins int
+	w.Do(func() {
+		g := w.casino().race
+		winnerWins = g.wins[g.group][g.winner]
+	})
+	if winnerWins != 1 {
+		t.Fatalf("原版每局只为第一名累计一场胜利，实际胜场 %d", winnerWins)
+	}
 	advance(31 * time.Second)
 	var open bool
 	var hidden int
