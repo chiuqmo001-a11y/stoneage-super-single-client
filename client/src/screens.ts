@@ -10,6 +10,7 @@ import { Actor } from "./field.ts";
 import type { Connection } from "./net.ts";
 import type { CharSummary, ServerGroup } from "./proto.gen.ts";
 import { FONT, InputBox, OFFSET_640, SYS, boxColor, measure, type Ui } from "./ui.ts";
+import type { Texture } from "./renderer.ts";
 
 const [OX, OY] = OFFSET_640;
 
@@ -57,12 +58,14 @@ export class LoginScreen implements Screen {
   private id!: InputBox;
   private pass!: InputBox;
   private busy = false;
+  private loginBackdrop: Texture | null = null;
   // H5 新增的两个对话框（原版账号由官网注册、找回密码也在官网）：注册（账号 / 密码 / 确认密码 / 安全码）、找回密码（账号 / 安全码 / 新密码 / 确认）
   private dialog: "register" | "reset" | null = null;
   private fields: InputBox[] = [];
   constructor(app: App) { this.app = app; }
 
   enter() {
+    void this.app.ui.assets.loadExternalTexture("./IMG_0402.webp").then((tex) => { this.loginBackdrop = tex; }).catch((e) => console.warn("登入底圖載入失敗，暫用原版底圖", e));
     // 2.5《精灵王传说》CG 42053（640×480 居中偏移 OX=80, OY=60）像素级实测灰底输入栏 rgb(148,148,148)：
     //   会员帐号: raw x=316..431, y=182..198 -> 800×600: x=396..511, y=242..258 (w=116, h=17)
     //   会员密码: raw x=316..431, y=213..229 -> 800×600: x=396..511, y=273..289 (w=116, h=17)
@@ -81,7 +84,11 @@ export class LoginScreen implements Screen {
 
   frame() {
     const ui = this.app.ui;
-    ui.image(CG.ID_PASS, 400, 300);
+    if (this.loginBackdrop) {
+      const scale = Math.min(800 / this.loginBackdrop.w, 600 / this.loginBackdrop.h);
+      const w = this.loginBackdrop.w * scale, h = this.loginBackdrop.h * scale;
+      ui.quads.push({ tex: this.loginBackdrop, x: (800 - w) / 2, y: (600 - h) / 2, u: 0, v: 0, w: this.loginBackdrop.w, h: this.loginBackdrop.h, scale });
+    } else ui.image(CG.ID_PASS, 400, 300);
     if (this.dialog) { this.dialogFrame(); return; }
     // 输入框所在的横条，点击时把焦点给对应输入框（精确对齐 42053 底图灰框 x=396..511）
     if (ui.hitBox(395, 241, 513, 260, "id", false) && ui.clicked("id")) this.id.focus();
