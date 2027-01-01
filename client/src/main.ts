@@ -817,7 +817,7 @@ addEventListener("keydown", (e) => {
   }
 });
 addEventListener("keyup", (e) => keys.delete(e.key));
-addEventListener("blur", () => keys.clear());
+addEventListener("blur", () => { keys.clear(); clearStick(); });
 
 function keyDir(): number {
   const held = (key: string) => keys.has(key) || joystickKeys.has(key);
