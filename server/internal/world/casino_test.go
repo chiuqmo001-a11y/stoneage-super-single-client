@@ -560,7 +560,11 @@ func TestCasinoPayRaceDice(t *testing.T) {
 	if got := w.testPoints(id3); got != 7 {
 		t.Fatalf("十八豆开大：6 − 3 + 大两张各拿回 2 = 7，实际 %d", got)
 	}
-	for _, c := range []struct{ a, b, want int }{{1, 1, diceSmall}, {3, 3, diceSmall}, {2, 5, diceAllEat}, {6, 1, diceAllEat}, {4, 4, diceBig}, {6, 6, diceBig}} {
+	for _, c := range []struct{ a, b, want int }{
+		{1, 1, diceAllEat}, {1, 2, diceSmall}, {3, 3, diceSmall}, {1, 5, diceSmall},
+		{2, 5, diceAllEat}, {6, 1, diceAllEat}, {6, 6, diceAllEat},
+		{4, 4, diceBig}, {5, 6, diceBig},
+	} {
 		if got := diceResult(c.a, c.b); got != c.want {
 			t.Errorf("%d+%d 应为 %d，实际 %d", c.a, c.b, c.want, got)
 		}
