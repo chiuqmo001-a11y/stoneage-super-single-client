@@ -34,15 +34,16 @@ func (w *World) newDice(now time.Time) *diceGame {
 	return &diceGame{master: ms[0], at: now}
 }
 
-// diceResult：两颗骰子的结果是哪一种押注赢（7 点通吃）。
+// diceResult：原版 bigsmall.conf 明确规定 2、7、12 点由庄家通吃；只有 3–6 是小、8–11 是大。
 func diceResult(a, b int) int {
 	switch s := a + b; {
+	case s == 2 || s == 7 || s == 12:
+		return diceAllEat
 	case s < 7:
 		return diceSmall
-	case s > 7:
+	default:
 		return diceBig
 	}
-	return diceAllEat
 }
 
 func (w *World) diceTick(g *diceGame, now time.Time) {
@@ -91,6 +92,6 @@ func (w *World) diceSettle(g *diceGame, a, b int) {
 	w.casinoPay(fl, g.master, res)
 }
 
-const diceRuleText = "机会十八豆的规则：\n杨格斯会掷两颗骰子，\n合计２～６点是小，\n" +
-	"８～１２点是大，７点庄家通吃。\n把彩卷丢在「大」或「小」的格子上，\n押一张扣１分，猜中拿回２分。\n" +
+const diceRuleText = "机会十八豆的规则：\n杨格斯会掷两颗骰子，\n合计３～６点是小，\n" +
+	"８～１１点是大，２、７、１２点庄家通吃。\n把彩卷丢在「大」或「小」的格子上，\n押一张扣１分，猜中拿回２分。\n" +
 	"每局最多押５张，开奖时要在房间里。"
