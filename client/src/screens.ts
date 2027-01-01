@@ -74,7 +74,7 @@ export class LoginScreen implements Screen {
     // 登入欄位使用黑底白字；兩欄預設提示文字一致。
     for (const box of [this.id, this.pass]) {
       Object.assign(box.el.style, {
-        background: "#000000", border: "1px solid #000000", borderRadius: "0",
+        background: "rgba(0,0,0,0.5)", border: "1px solid rgba(0,0,0,0.5)", borderRadius: "0",
         color: "#ffffff", textShadow: "none", caretColor: "#ffffff", fontWeight: "400",
       });
       box.el.placeholder = "Xxxxxx";
@@ -111,11 +111,11 @@ export class LoginScreen implements Screen {
     }
     if (this.dialog) { this.dialogFrame(); return; }
     // 帳號／密碼標籤維持白底黑字、一般字重；輸入欄位由 HTML input 繪製黑底白字。
-    ui.box(292, 238, 391, 263, "#ffffff", true);
-    ui.box(292, 238, 391, 263, "#000000", false);
+    ui.box(292, 238, 391, 263, "rgba(255,255,255,0.5)", true);
+    ui.box(292, 238, 391, 263, "rgba(0,0,0,0.5)", false);
     ui.text(300, 244, "會員帳號：", "#000000");
-    ui.box(292, 269, 391, 294, "#ffffff", true);
-    ui.box(292, 269, 391, 294, "#000000", false);
+    ui.box(292, 269, 391, 294, "rgba(255,255,255,0.5)", true);
+    ui.box(292, 269, 391, 294, "rgba(0,0,0,0.5)", false);
     ui.text(300, 275, "會員密碼：", "#000000");
     // 點擊輸入區可直接取得焦點。
     if (ui.hitBox(395, 238, 513, 263, "id", false) && ui.clicked("id")) this.id.focus();
