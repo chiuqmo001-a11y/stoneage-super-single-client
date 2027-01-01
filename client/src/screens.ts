@@ -84,11 +84,12 @@ export class LoginScreen implements Screen {
 
   frame() {
     const ui = this.app.ui;
+    // 保留原版完整登入背景（含左右已調整裝飾），只在帳號／密碼輸入區後方覆蓋自訂底圖。
+    ui.image(CG.ID_PASS, 400, 300);
     if (this.loginBackdrop) {
-      const scale = Math.min(800 / this.loginBackdrop.w, 600 / this.loginBackdrop.h);
-      const w = this.loginBackdrop.w * scale, h = this.loginBackdrop.h * scale;
-      ui.quads.push({ tex: this.loginBackdrop, x: (800 - w) / 2, y: (600 - h) / 2, u: 0, v: 0, w: this.loginBackdrop.w, h: this.loginBackdrop.h, scale });
-    } else ui.image(CG.ID_PASS, 400, 300);
+      const w = 164, h = 92;
+      ui.quads.push({ tex: this.loginBackdrop, x: 372, y: 220, u: 0, v: 0, w: this.loginBackdrop.w, h: this.loginBackdrop.h, scale: w / this.loginBackdrop.w });
+    }
     if (this.dialog) { this.dialogFrame(); return; }
     // 输入框所在的横条，点击时把焦点给对应输入框（精确对齐 42053 底图灰框 x=396..511）
     if (ui.hitBox(395, 241, 513, 260, "id", false) && ui.clicked("id")) this.id.focus();
