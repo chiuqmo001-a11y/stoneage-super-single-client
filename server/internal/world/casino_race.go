@@ -196,7 +196,7 @@ func (w *World) raceTick(g *raceGame, now time.Time) {
 func (w *World) racePetStep(g *raceGame, i int, p *entity, now time.Time) {
 	fl := casinoFloorRace
 	route := raceRoute(i)
-	interval := time.Duration(20+w.rnd.IntN(81)) * time.Millisecond // 原版一般移动间隔 RAND(20,100) ms
+	interval := 50 * time.Millisecond // 原版动作分支默认值；只有一般移动分支才抽 RAND(20,100)
 	r := 3
 	if !(g.wp[i] == len(route)-1 && p.y >= raceStretchY) {
 		r = w.rnd.IntN(9)
@@ -220,6 +220,8 @@ func (w *World) racePetStep(g *raceGame, i int, p *entity, now time.Time) {
 	case 2: // 站立
 		interval = 500 * time.Millisecond
 		w.doAction(p, actStand, false)
+	default: // 原版只有一般移动时才抽 RAND(20,100)
+		interval = time.Duration(20+w.rnd.IntN(81)) * time.Millisecond
 	}
 	g.next[i] = now.Add(interval)
 	t := route[g.wp[i]]
