@@ -1,0 +1,32 @@
+name: Go tests
+
+on:
+  push:
+    branches: [mobile-web-dev]
+    paths:
+      - "server/**"
+      - ".github/workflows/go-test.yml"
+  pull_request:
+    paths:
+      - "server/**"
+      - ".github/workflows/go-test.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: server
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Set up Go
+        uses: actions/setup-go@v5
+        with:
+          go-version-file: server/go.mod
+          cache-dependency-path: server/go.sum
+      - name: Run unit tests
+        run: go test ./...
