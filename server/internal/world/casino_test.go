@@ -721,9 +721,14 @@ func TestRaceRound(t *testing.T) {
 	if !casinoHeard(cl.take(), "停止下注") {
 		t.Fatal("2 分钟后应开跑")
 	}
+	var firstStep time.Time
+	w.Do(func() { firstStep = w.casino().race.next[0] })
+	if !firstStep.Equal(clock.Add(time.Second)) {
+		t.Fatalf("原版开跑后宠物首次 LOOPINTERVAL 应为 1 秒，实际 %v", firstStep.Sub(clock))
+	}
 	phase := 1
 	for i := 0; i < 3000 && phase == 1; i++ {
-		advance(200 * time.Millisecond)
+		advance(20 * time.Millisecond)
 		w.Do(func() { phase = w.casino().race.phase })
 	}
 	if phase != 2 {
