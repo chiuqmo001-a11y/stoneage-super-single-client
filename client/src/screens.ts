@@ -87,7 +87,7 @@ export class LoginScreen implements Screen {
     // 保留原版完整登入背景（含左右已調整裝飾），只在帳號／密碼輸入區後方覆蓋自訂底圖。
     ui.image(CG.ID_PASS, 400, 300);
     if (this.loginBackdrop) {
-      const w = 164, h = 92;
+      const w = 164;
       ui.quads.push({ tex: this.loginBackdrop, x: 372, y: 220, u: 0, v: 0, w: this.loginBackdrop.w, h: this.loginBackdrop.h, scale: w / this.loginBackdrop.w });
     }
     if (this.dialog) { this.dialogFrame(); return; }
