@@ -213,13 +213,19 @@ export class Assets {
     if (a !== undefined) return a;
     if (this.index) {
       const o = this.animAt.get(id);
-      const def = o === undefined ? null : this.decodeAnim(o);
-      this.anims.set(id, def);
-      if (def) for (const p of def.pages) { const [s, n] = p.split("/"); this.page(SETS.indexOf(s), Number(n)); }
-      return def;
+      if (o !== undefined) {
+        const def = this.decodeAnim(o);
+        this.anims.set(id, def);
+        for (const p of def.pages) { const [s, n] = p.split("/"); this.page(SETS.indexOf(s), Number(n)); }
+        return def;
+      }
+      // 新增或尚未重建索引的动画：回退读取独立 JSON。
     }
     this.anims.set(id, null);
-    this.load(fetch(`${this.root}anim/${id}.json`).then((r) => r.json()).then((j: AnimDef) => {
+    this.load(fetch(`${this.root}anim/${id}.json`).then((r) => {
+      if (!r.ok) throw new Error(`动画 ${id} 加载失败：${r.status}`);
+      return r.json();
+    }).then((j: AnimDef) => {
       this.anims.set(id, j);
       for (const p of j.pages) { const [s, n] = p.split("/"); this.page(SETS.indexOf(s), Number(n)); }
     }));
