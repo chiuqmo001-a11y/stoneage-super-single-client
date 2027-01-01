@@ -71,12 +71,13 @@ export class LoginScreen implements Screen {
     //   会员密码: raw x=316..431, y=213..229 -> 800×600: x=396..511, y=273..289 (w=116, h=17)
     this.id = new InputBox(this.app.canvas, 398, 242, 112, 17, { maxLength: 16, minHitHeight: 28 });
     this.pass = new InputBox(this.app.canvas, 398, 273, 112, 17, { password: true, maxLength: 64, minHitHeight: 28 });
-    // 登入欄位改成白底黑字與黑色外框，讓新底圖上也能清楚辨識。
+    // 登入欄位使用黑底白字；兩欄預設提示文字一致。
     for (const box of [this.id, this.pass]) {
       Object.assign(box.el.style, {
-        background: "#ffffff", border: "1px solid #000000", borderRadius: "0",
-        color: "#000000", textShadow: "none", caretColor: "#000000",
+        background: "#000000", border: "1px solid #000000", borderRadius: "0",
+        color: "#ffffff", textShadow: "none", caretColor: "#ffffff", fontWeight: "400",
       });
+      box.el.placeholder = "Xxxxxx";
     }
     for (const box of [this.id, this.pass]) box.el.addEventListener("keydown", (e) => {
       if (this.msgOpen || this.dialog) return;
@@ -109,7 +110,7 @@ export class LoginScreen implements Screen {
       ui.image(CG.ID_PASS, 400, 300);
     }
     if (this.dialog) { this.dialogFrame(); return; }
-    // 帳號／密碼標籤：白底黑字；輸入框由 HTML input 繪製白底黑框。
+    // 帳號／密碼標籤維持白底黑字、一般字重；輸入欄位由 HTML input 繪製黑底白字。
     ui.box(292, 238, 391, 263, "#ffffff", true);
     ui.box(292, 238, 391, 263, "#000000", false);
     ui.text(300, 244, "會員帳號：", "#000000");
