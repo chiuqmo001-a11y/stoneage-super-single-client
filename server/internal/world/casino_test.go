@@ -560,18 +560,37 @@ func TestCasinoPayRaceDice(t *testing.T) {
 	if got := w.testPoints(id3); got != 7 {
 		t.Fatalf("十八豆开大：6 − 3 + 大两张各拿回 2 = 7，实际 %d", got)
 	}
-	for _, c := range []struct{ a, b, want int }{
-		{1, 1, diceAllEat}, {1, 2, diceSmall}, {3, 3, diceSmall}, {1, 5, diceSmall},
-		{2, 5, diceAllEat}, {6, 1, diceAllEat}, {6, 6, diceAllEat},
-		{4, 4, diceBig}, {5, 6, diceBig},
-	} {
-		if got := diceResult(c.a, c.b); got != c.want {
-			t.Errorf("%d+%d 应为 %d，实际 %d", c.a, c.b, c.want, got)
+	for a := 1; a <= 6; a++ {
+		for b := 1; b <= 6; b++ {
+			sum, want := a+b, diceBig
+			switch {
+			case sum == 2 || sum == 7 || sum == 12:
+				want = diceAllEat
+			case sum < 7:
+				want = diceSmall
+			}
+			if got := diceResult(a, b); got != want {
+				t.Errorf("%d+%d（%d点）应为 %d，实际 %d", a, b, sum, want, got)
+			}
 		}
 	}
 }
 
 // 整局十八豆：停止下注后掷骰、主持人播放投掷动作、结算后开启下一局。
+func TestDiceHouseWinsNoPayout(t *testing.T) {
+	w, _, _ := setup(t)
+	id, _ := casinoPlayer(t, w, "dice-house", casinoFloorDice, 13, 16, 0, 0)
+	w.Do(func() {
+		g := w.casino().dice
+		w.setGamblePoints(w.players[id], 8) // 两张下注后：10 - 2
+		w.casino().stakes[id] = &casinoStake{floor: casinoFloorDice, types: []int{diceBig, diceSmall}}
+		w.diceSettle(g, 1, 1) // 2 点：庄家通吃
+	})
+	if got := w.testPoints(id); got != 8 {
+		t.Fatalf("2 点庄家通吃时大小两边都不能返还，积分应保持 8，实际 %d", got)
+	}
+}
+
 func TestDiceRound(t *testing.T) {
 	w, _, _ := setup(t)
 	_, cl := casinoPlayer(t, w, "dice-round", casinoFloorDice, 13, 16, 0, 0)
