@@ -195,7 +195,7 @@ func (w *World) raceTick(g *raceGame, now time.Time) {
 func (w *World) racePetStep(g *raceGame, i int, p *entity, now time.Time) {
 	fl := casinoFloorRace
 	route := raceRoute(i)
-	interval := time.Duration(0) // 一般：下一个时钟就走
+	interval := time.Duration(20+w.rnd.IntN(81)) * time.Millisecond // 原版一般移动间隔 RAND(20,100) ms
 	r := 3
 	if !(g.wp[i] == len(route)-1 && p.y >= raceStretchY) {
 		r = w.rnd.IntN(9)
