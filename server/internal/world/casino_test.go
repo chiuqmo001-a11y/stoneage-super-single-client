@@ -279,6 +279,18 @@ func TestRouletteRound(t *testing.T) {
 		t.Fatalf("70 秒后应停止下注：phase %d", phase)
 	}
 	advance(4 * time.Second)
+	var beforeX, beforeY, afterX, afterY int
+	w.Do(func() { beforeX, beforeY = w.casino().roulette.pig.x, w.casino().roulette.pig.y })
+	advance(49 * time.Millisecond)
+	w.Do(func() { afterX, afterY = w.casino().roulette.pig.x, w.casino().roulette.pig.y })
+	if afterX != beforeX || afterY != beforeY {
+		t.Fatal("轮盘宠物不应在 50ms 间隔前移动")
+	}
+	advance(time.Millisecond)
+	w.Do(func() { afterX, afterY = w.casino().roulette.pig.x, w.casino().roulette.pig.y })
+	if afterX == beforeX && afterY == beforeY {
+		t.Fatal("轮盘宠物应在 50ms 到期时移动一步")
+	}
 	for i := 0; i < 400 && phase != 3; i++ {
 		advance(200 * time.Millisecond)
 		w.Do(func() { phase = w.casino().roulette.phase })
