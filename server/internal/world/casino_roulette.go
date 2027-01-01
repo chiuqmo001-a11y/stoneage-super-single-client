@@ -10,13 +10,13 @@ import (
 // 赛道是 (7,5)–(22,11) 矩形的一圈共 42 格：红 1–20 里的 10 个数字、绿 10 个数字，每个数字 2 格，加上 00 一格、X（通杀）一格。
 // 每局：开放下注 40 秒后喊「剩下 20 秒」（扑满乌力回到中间 (14,8)），再 20 秒停止下注，3 秒后扑满乌力从四个角之一出发，
 // 走 RAND(90,150) + 6 次 RAND(0,20) 步（沿着四个角一圈一圈绕，_OTHER_ROUND），停在哪格开哪格；停下 3 秒后结算，再 3 秒开下一局。
-// 原版主持人 3 秒一圈（ROULETTE_LOOPTIME）倒数，扑满乌力 50 ms 走一步；这里随世界的 200 ms 时钟走一步（客户端按收到的节奏播走路）。
+// 原版主持人每 3 秒倒数 2 格；扑满乌力 50ms 走一步。
 
 const (
 	rouletteCenterX, rouletteCenterY = 14, 8
-	rouletteOpenWarn                 = 40 * time.Second // ROULETTE_STANDBY1
-	rouletteOpenClose                = 70 * time.Second // 原版每 3 秒倒数 2 格：40 秒提醒，70 秒停止下注
-	rouletteStandby                  = 6 * time.Second // 原版从停止下注倒数 10 到开始倒数 6，间隔两个 3 秒循环
+	rouletteOpenWarn                 = 42 * time.Second // 原版主持人每 3 秒检查，严格超过 40 秒才第一次提醒
+	rouletteOpenClose                = 72 * time.Second // 原版从 30 每 3 秒减 2，倒数到 10 才停止下注
+	rouletteStandby                  = 6 * time.Second // 原版倒数 10 到 6：两个 3 秒循环后开始
 	rouletteSettleWait               = 3 * time.Second
 )
 
@@ -217,17 +217,25 @@ func (w *World) rouletteRunSteps() int {
 }
 
 // rouletteStart 是 ResetDataStart：挑一个角出发，之后照方向一个角一个角绕（排 32 个角，_OTHER_ROUND 的 TestPointData）。
-func (w *World) rouletteStart(g *rouletteGame) {
-	k := w.rnd.IntN(4)
-	step := 3 // 逆向：往前一个角
-	if rouletteStartRip[k] == 1 {
+func rouletteRoute(start int) [][2]int {
+	if start < 0 || start >= len(rouletteCorners) {
+		return nil
+	}
+	step := 3 // rip=0：逆向，往前一个角
+	if rouletteStartRip[start] == 1 {
 		step = 1
 	}
-	g.route = [][2]int{rouletteCorners[k]}
+	route := make([][2]int, 0, 32)
 	for range 32 {
-		k = (k + step) % 4
-		g.route = append(g.route, rouletteCorners[k])
+		start = (start + step) % 4
+		route = append(route, rouletteCorners[start])
 	}
+	return route
+}
+
+func (w *World) rouletteStart(g *rouletteGame) {
+	start := w.rnd.IntN(4)
+	g.route = rouletteRoute(start) // 原版从中央出发，第一目标是随机起点之后的下一个角
 	g.wp = 0
 	g.left = w.rouletteRunSteps()
 }
@@ -264,8 +272,10 @@ func (w *World) rouletteTick(g *rouletteGame, now time.Time) {
 		if pig.x == t[0] && pig.y == t[1] { // 到了这个角：换下一个角（这一圈不走）
 			if g.wp+1 < len(g.route) {
 				g.wp++
+				g.nextStep = now.Add(50 * time.Millisecond)
 			} else {
 				g.left = 0
+				g.nextStep = now.Add(50 * time.Millisecond)
 			}
 			return
 		}
