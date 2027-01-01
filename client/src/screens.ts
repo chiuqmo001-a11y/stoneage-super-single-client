@@ -105,7 +105,7 @@ export class LoginScreen implements Screen {
       });
       // 底圖換掉後，仍以原版獨立按鈕資源保留登入／退出按鈕外觀。
       ui.image(CG.ID_PASS_OK, 382, 342);
-      ui.image(CG.ID_PASS_QUIT, 457, 391);
+      ui.image(CG.ID_PASS_QUIT, 457, 342);
     } else {
       ui.image(CG.ID_PASS, 400, 300);
     }
@@ -120,10 +120,9 @@ export class LoginScreen implements Screen {
     // 點擊輸入區可直接取得焦點。
     if (ui.hitBox(395, 238, 513, 263, "id", false) && ui.clicked("id")) this.id.focus();
     if (ui.hitBox(395, 269, 513, 294, "pass", false) && ui.clicked("pass")) this.pass.focus();
-    // 2.5 登录图 42053 本身已绘制 OK / QUIT 泡泡字样，不再叠加文字，仅保留精准悬停热区框！
-    // 两个泡泡斜着叠在一起：以 y = 370 为界上下切开，热区不重叠（以前点 OK 的右下角会点到 QUIT，把账号密码清空）
-    const ok = ui.hitBox(326, 314, 438, 370, "ok", true);
-    const quit = ui.hitBox(402, 370, 512, 412, "quit", true);
+    // OK 與 OUT 按鈕移到同一高度；熱區左右分開，避免同排按鈕點擊範圍重疊。
+    const ok = ui.hitBox(326, 314, 420, 370, "ok", true);
+    const quit = ui.hitBox(420, 314, 512, 370, "quit", true);
     if (ok) ui.bottomLine = "进入石器时代 2.5 精灵王传说。";
     if (quit) ui.bottomLine = "清空输入。";
     if (ui.clicked("ok")) this.submit("Login");
