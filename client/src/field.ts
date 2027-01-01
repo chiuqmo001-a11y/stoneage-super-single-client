@@ -113,7 +113,7 @@ export class Actor {
     if (!act || act.frames.length === 0) return null;
     if (act !== this.action) { this.action = act; this.frame = 0; this.frameAt = now; this.frameSe(act); }
     const ms = Math.max(1, act.ticks) * (1000 / 60);
-    const loop = walking || this.act < 0 || LOOP_ACTS.has(this.act); // ANM_LOOP / ANM_NO_LOOP
+    const loop = walking || act.type === ANIM.STAND || this.act < 0 || LOOP_ACTS.has(this.act); // ANM_LOOP / ANM_NO_LOOP
     if (now - this.frameAt > ms * 30) this.frameAt = now; // 长时间没画（切后台）时不追帧
     while (now - this.frameAt >= ms) {
       if (!loop && this.frame >= act.frames.length - 1) { this.frameAt = now; break; } // 停在最后一格
