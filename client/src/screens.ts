@@ -10,6 +10,7 @@ import { Actor } from "./field.ts";
 import type { Connection } from "./net.ts";
 import type { CharSummary, ServerGroup } from "./proto.gen.ts";
 import { FONT, InputBox, OFFSET_640, SYS, boxColor, measure, type Ui } from "./ui.ts";
+import type { Texture } from "./renderer.ts";
 
 const [OX, OY] = OFFSET_640;
 
@@ -57,17 +58,27 @@ export class LoginScreen implements Screen {
   private id!: InputBox;
   private pass!: InputBox;
   private busy = false;
+  private loginBackdrop: Texture | null = null;
   // H5 新增的两个对话框（原版账号由官网注册、找回密码也在官网）：注册（账号 / 密码 / 确认密码 / 安全码）、找回密码（账号 / 安全码 / 新密码 / 确认）
   private dialog: "register" | "reset" | null = null;
   private fields: InputBox[] = [];
   constructor(app: App) { this.app = app; }
 
   enter() {
+    void this.app.ui.assets.loadExternalTexture("./IMG_0402.webp").then((tex) => { this.loginBackdrop = tex; }).catch((e) => console.warn("登入底圖載入失敗，暫用原版底圖", e));
     // 2.5《精灵王传说》CG 42053（640×480 居中偏移 OX=80, OY=60）像素级实测灰底输入栏 rgb(148,148,148)：
     //   会员帐号: raw x=316..431, y=182..198 -> 800×600: x=396..511, y=242..258 (w=116, h=17)
     //   会员密码: raw x=316..431, y=213..229 -> 800×600: x=396..511, y=273..289 (w=116, h=17)
     this.id = new InputBox(this.app.canvas, 398, 242, 112, 17, { maxLength: 16, minHitHeight: 28 });
     this.pass = new InputBox(this.app.canvas, 398, 273, 112, 17, { password: true, maxLength: 64, minHitHeight: 28 });
+    // 登入欄位使用黑底白字；兩欄預設提示文字一致。
+    for (const box of [this.id, this.pass]) {
+      Object.assign(box.el.style, {
+        background: "rgba(0,0,0,0.5)", border: "1px solid rgba(0,0,0,0.5)", borderRadius: "0",
+        color: "#ffffff", textShadow: "none", caretColor: "#ffffff", fontWeight: "400",
+      });
+      box.el.placeholder = "";
+    }
     for (const box of [this.id, this.pass]) box.el.addEventListener("keydown", (e) => {
       if (this.msgOpen || this.dialog) return;
       if (e.key === "Enter") { e.preventDefault(); if (box === this.id) this.pass.focus(); else this.submit("Login"); }
@@ -81,15 +92,37 @@ export class LoginScreen implements Screen {
 
   frame() {
     const ui = this.app.ui;
-    ui.image(CG.ID_PASS, 400, 300);
+    // 自訂圖取代中央 800×600 登入底圖；左右裝飾由 index.html 的 stage 偽元素獨立繪製，不受影響。
+    // IMG_0402.webp 為 16:9，採等比例 cover 填滿 4:3 畫布，左右各裁切約 100px，避免拉伸。
+    if (this.loginBackdrop) {
+      const scale = 600 / this.loginBackdrop.h;
+      const drawW = this.loginBackdrop.w * scale;
+      ui.quads.push({
+        tex: this.loginBackdrop,
+        x: (800 - drawW) / 2, y: 0,
+        u: 0, v: 0, w: this.loginBackdrop.w, h: this.loginBackdrop.h,
+        scale,
+      });
+      // 底圖換掉後，仍以原版獨立按鈕資源保留登入／退出按鈕外觀。
+      ui.image(CG.ID_PASS_OK, 382, 342);
+      ui.image(CG.ID_PASS_QUIT, 457, 342);
+    } else {
+      ui.image(CG.ID_PASS, 400, 300);
+    }
     if (this.dialog) { this.dialogFrame(); return; }
-    // 输入框所在的横条，点击时把焦点给对应输入框（精确对齐 42053 底图灰框 x=396..511）
-    if (ui.hitBox(395, 241, 513, 260, "id", false) && ui.clicked("id")) this.id.focus();
-    if (ui.hitBox(395, 272, 513, 291, "pass", false) && ui.clicked("pass")) this.pass.focus();
-    // 2.5 登录图 42053 本身已绘制 OK / QUIT 泡泡字样，不再叠加文字，仅保留精准悬停热区框！
-    // 两个泡泡斜着叠在一起：以 y = 370 为界上下切开，热区不重叠（以前点 OK 的右下角会点到 QUIT，把账号密码清空）
-    const ok = ui.hitBox(326, 314, 438, 370, "ok", true);
-    const quit = ui.hitBox(402, 370, 512, 412, "quit", true);
+    // 帳號／密碼標籤維持白底黑字、一般字重；輸入欄位由 HTML input 繪製黑底白字。
+    ui.box(292, 238, 391, 263, "rgba(255,255,255,0.5)", true);
+    ui.box(292, 238, 391, 263, "rgba(0,0,0,0.5)", false);
+    ui.text(300, 244, "會員帳號：", "#000000");
+    ui.box(292, 269, 391, 294, "rgba(255,255,255,0.5)", true);
+    ui.box(292, 269, 391, 294, "rgba(0,0,0,0.5)", false);
+    ui.text(300, 275, "會員密碼：", "#000000");
+    // 點擊輸入區可直接取得焦點。
+    if (ui.hitBox(395, 238, 513, 263, "id", false) && ui.clicked("id")) this.id.focus();
+    if (ui.hitBox(395, 269, 513, 294, "pass", false) && ui.clicked("pass")) this.pass.focus();
+    // OK 與 OUT 按鈕移到同一高度；熱區左右分開，避免同排按鈕點擊範圍重疊。
+    const ok = ui.hitBox(326, 314, 420, 370, "ok", true);
+    const quit = ui.hitBox(420, 314, 512, 370, "quit", true);
     if (ok) ui.bottomLine = "进入石器时代 2.5 精灵王传说。";
     if (quit) ui.bottomLine = "清空输入。";
     if (ui.clicked("ok")) this.submit("Login");
@@ -206,10 +239,18 @@ export class LoginScreen implements Screen {
   }
 
   private sayLogin(text: string) {
+    // DOM 輸入框位於 Canvas 上層；顯示登入錯誤訊息時先暫時隱藏，
+    // 避免帳號／密碼欄位遮住畫布上的訊息視窗。
     this.id?.el.blur();
     this.pass?.el.blur();
+    if (this.id) this.id.el.style.display = "none";
+    if (this.pass) this.pass.el.style.display = "none";
     this.msgOpen = true;
-    this.app.message(text, () => { this.msgOpen = false; });
+    this.app.message(text, () => {
+      this.msgOpen = false;
+      if (this.id) this.id.el.style.display = "";
+      if (this.pass) this.pass.el.style.display = "";
+    });
   }
 
   private async submit(kind: "Login") {
