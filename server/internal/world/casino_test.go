@@ -759,10 +759,16 @@ func TestRaceRound(t *testing.T) {
 	if !casinoHeard(cl.take(), "停止下注") {
 		t.Fatal("2 分钟后应开跑")
 	}
-	var firstStep time.Time
-	w.Do(func() { firstStep = w.casino().race.next[0] })
+	var firstStep, masterCheck time.Time
+	w.Do(func() {
+		firstStep = w.casino().race.next[0]
+		masterCheck = w.casino().race.masterNext
+	})
 	if !firstStep.Equal(clock.Add(time.Second)) {
 		t.Fatalf("原版开跑后宠物首次 LOOPINTERVAL 应为 1 秒，实际 %v", firstStep.Sub(clock))
+	}
+	if !masterCheck.Equal(clock.Add(3 * time.Second)) {
+		t.Fatalf("原版主持人竞速期间应每 3 秒检查一次，首次检查时间错误：%v", masterCheck.Sub(clock))
 	}
 	phase := 1
 	for i := 0; i < 6000 && phase == 1; i++ {
