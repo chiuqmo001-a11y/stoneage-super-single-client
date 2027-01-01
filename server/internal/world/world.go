@@ -334,6 +334,8 @@ func (w *World) Run(ctx context.Context) {
 	defer busTick.Stop()
 	stayTick := time.NewTicker(200 * time.Millisecond)
 	defer stayTick.Stop()
+	rouletteStepTick := time.NewTicker(50 * time.Millisecond)
+	defer rouletteStepTick.Stop()
 	for {
 		select {
 		case <-ctx.Done():
@@ -362,6 +364,8 @@ func (w *World) Run(ctx context.Context) {
 		case <-stayTick.C:
 			w.safe(w.tickStayEncount)
 			w.safe(w.tickCasino) // 伊甸游乐场的轮盘、竞速、十八豆（casino.go）
+		case <-rouletteStepTick.C:
+			w.safe(w.tickRoulette) // 原版轮盘扑满乌力每 50ms 走一步
 		case <-clock.C:
 			w.safe(w.updateTimeMen)
 			w.safe(w.sweepGround)
