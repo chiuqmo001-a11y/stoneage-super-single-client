@@ -348,6 +348,21 @@ func (w *World) tickCasino() {
 	}
 }
 
+// tickRoulette 由 world.go 的 50ms 专用时钟调用；不影响竞速与十八豆的 200ms 更新频率。
+func (w *World) tickRoulette() {
+	st := w.casino()
+	if !st.inited {
+		st.inited = true
+		now := w.now()
+		st.roulette = w.newRoulette(now)
+		st.race = w.newRace(now)
+		st.dice = w.newDice(now)
+	}
+	if st.roulette != nil {
+		w.rouletteTick(st.roulette, w.now())
+	}
+}
+
 // ---------------- 对话 ----------------
 
 // casinoTalk 是 GambleMaster / PetRaceMaster / DiceMaster / GambleBank 的 Talked。
