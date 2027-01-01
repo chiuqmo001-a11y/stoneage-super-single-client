@@ -326,7 +326,7 @@ func (w *World) casinoFindNPC(fl int, fn string) []*entity {
 
 // ---------------- 时钟 ----------------
 
-// tickCasino 每 200 ms 一次（world.go 的 stayTick）：三个游戏各自往下走。
+// tickCasino 每 200 ms 一次（world.go 的 stayTick）：更新竞速与十八豆；轮盘由独立 50ms 时钟驱动。
 func (w *World) tickCasino() {
 	st := w.casino()
 	if !st.inited {
@@ -337,9 +337,6 @@ func (w *World) tickCasino() {
 		st.dice = w.newDice(now)
 	}
 	now := w.now()
-	if st.roulette != nil {
-		w.rouletteTick(st.roulette, now)
-	}
 	if st.race != nil {
 		w.raceTick(st.race, now)
 	}
