@@ -551,22 +551,27 @@ func TestGambleBank(t *testing.T) {
 // 彩卷兑换员照原版卖 100 石币一张、不要声望。
 func TestLotteryTicketPrice(t *testing.T) {
 	w, _, _ := setup(t)
-	for _, fl := range []int{gambleBankFloor, casinoFloorRace} {
+	for _, tc := range []struct {
+		floor, x, y int
+	}{{gambleBankFloor, 32, 38}, {casinoFloorRace, 7, 26}} {
 		var shop *entity
 		w.Do(func() {
-			for _, e := range w.floors[fl] {
+			for _, e := range w.floors[tc.floor] {
 				if e.npc != nil && e.npc.Function == "ItemShop" && e.name == "彩卷兑换员" {
 					shop = e
 				}
 			}
 		})
 		if shop == nil {
-			t.Fatalf("%d 应有彩卷兑换员", fl)
+			t.Fatalf("%d 应有彩卷兑换员", tc.floor)
+		}
+		if shop.x != tc.x || shop.y != tc.y {
+			t.Fatalf("%d 彩卷兑换员应在 (%d,%d)，实际在 (%d,%d)", tc.floor, tc.x, tc.y, shop.x, shop.y)
 		}
 		var goods []shopGood
 		w.Do(func() { goods = w.shopGoods(shop.npc.Arg) })
 		if len(goods) != 1 || goods[0].def.ID != casinoTicketID || goods[0].price != 100 || goods[0].fame != -1 {
-			t.Fatalf("%d 彩卷应 100 石币、不要声望：%+v", fl, goods)
+			t.Fatalf("%d 彩卷应 100 石币、不要声望：%+v", tc.floor, goods)
 		}
 	}
 }
