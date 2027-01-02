@@ -3,6 +3,7 @@ package world
 import (
 	"testing"
 
+	"sa/server/internal/data"
 	"sa/server/internal/proto"
 )
 
