@@ -440,7 +440,8 @@ func (w *World) stats(e *entity) workStats {
 			s.Quick += s.Quick * pct / 100
 		}
 	}
-	if w.getEra(e) >= Era70 {
+	// 职业专精独立于版本纪元开放；只在单机私服启用，不会放开其他 5.0+ 内容。
+	if w.PrivateServer && e != nil && !e.isClone {
 		switch w.getJobSpec(e) {
 		case "wolf":
 			s.Atk += s.Atk * 8 / 100
