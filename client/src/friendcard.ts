@@ -36,7 +36,7 @@ export class FriendCardWindow {
 
     ui.text(x + 18, y + 48, "目前指向的玩家：", FONT.WHITE);
     const canRequest = this.target > 0;
-    ui.text(x + 150, y + 48, canRequest ? "已選取地圖玩家" : "請將游標移到地圖上的玩家", canRequest ? FONT.AQUA : FONT.GRAY);
+    ui.text(x + 150, y + 48, canRequest ? `已選取玩家 #${this.target}` : "請將游標移到地圖上的玩家", canRequest ? FONT.AQUA : FONT.GRAY);
     if (ui.textButton(x + 18, y + 72, "[向此玩家提出交換名片]", canRequest ? FONT.YELLOW : FONT.GRAY, "friend-request") && canRequest) {
       this.host.send("request", this.target);
     }
