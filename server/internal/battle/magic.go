@@ -619,7 +619,19 @@ func (b *Battle) attackMagic(f *Fighter, c Command, ev *[]Event) {
 	}
 }
 
-// customRingMagicMultiplier returns the damage multiplier for the five custom magic rings.\n// IDs 301-324 are the four elemental rings; ID 325 is the ultimate ring.\nfunc customRingMagicMultiplier(magicID int) int {\n\tif magicID >= 301 && magicID <= 324 {\n\t\treturn 300\n\t}\n\tif magicID == 325 {\n\t\treturn 500\n\t}\n\treturn 0\n}\n\n// magicDodge 是 BATTLE_MagicDodge。
+// customRingMagicMultiplier returns the damage multiplier for the five custom magic rings.
+// IDs 301-324 are the four elemental rings; ID 325 is the ultimate ring.
+func customRingMagicMultiplier(magicID int) int {
+	if magicID >= 301 && magicID <= 324 {
+		return 300
+	}
+	if magicID == 325 {
+		return 500
+	}
+	return 0
+}
+
+// magicDodge 是 BATTLE_MagicDodge。
 func (b *Battle) magicDodge(t *Fighter, elem int) bool {
 	luck := 0.0
 	if t.Player {
