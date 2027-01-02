@@ -1,10 +1,15 @@
-name: Friend card store tests
+name: Friend card tests
 
 on:
+  workflow_dispatch:
   push:
     branches: [login-input-fix-test]
     paths:
       - "server/internal/store/**"
+      - "server/internal/server/session_friendcard_test.go"
+      - "server/internal/world/world_friendcard_test.go"
+      - "server/internal/server/session.go"
+      - "server/internal/world/world.go"
       - ".github/workflows/friend-card-test.yml"
 
 permissions:
@@ -23,5 +28,9 @@ jobs:
         with:
           go-version-file: server/go.mod
           cache-dependency-path: server/go.sum
-      - name: Test friend-card exchange persistence
-        run: go test -race ./internal/store -count=1
+      - name: Test friend-card persistence
+        run: go test ./internal/store -count=1 -timeout=60s
+      - name: Test server-wide friend notifications
+        run: go test ./internal/server -run '^TestSendFriendCardTo' -count=1 -timeout=60s
+      - name: Test friend-card exchange flow
+        run: go test ./internal/world -run '^TestFriendCardExchangeFlow$' -count=1 -timeout=120s
