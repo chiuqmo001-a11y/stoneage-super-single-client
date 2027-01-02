@@ -417,7 +417,8 @@ export class BattleScreen {
     if (!x) { x = new Set<number>(); this.matePartPets.set(slot, x); }
     return x;
   }
-  private magicItem: InvItem | null = null; // 选好的咒术（BattleJujutuNo），选目标中
+  private magicItem: (InvItem & { selectedMagicId?: number }) | null = null; // 选好的咒术（BattleJujutuNo），选目标中
+  private magicRing: InvItem | null = null; // 多魔法戒指的第二层选单
   private fieldAttr = 0;         // 战场属性（BV）：0 无 1 地 2 水 3 火 4 风
   private sent = false;
   // 手动指挥陪打队友（用户 2026-12-02 定）：squadManual 是存着的开关（服务端按角色记），squadUnits 是队友资料（装备、宠物与宠物技能；道具用本体的）。
@@ -2328,13 +2329,13 @@ export class BattleScreen {
 
   /** BattleButtonOff：按另一个按钮时先把其他按钮的状态（选目标、道具选单、咒术窗口）关掉 */
   private offButtons() {
-    this.selecting = false; this.capturing = false; this.itemMenu = false; this.magicMenu = false; this.magicItem = null; this.petChange = false;
+    this.selecting = false; this.capturing = false; this.itemMenu = false; this.magicMenu = false; this.magicItem = null; this.magicRing = null; this.petChange = false;
     this.itemPick = null;
   }
 
   /** 装备着的道具带的咒术（magic[0..4]，来自 InvItem.magic） */
   private magics(): InvItem[] {
-    return this.activeEquip().filter((i) => i.slot < 5 && i.magic).sort((p, q) => p.slot - q.slot);
+    return this.activeEquip().filter((i) => i.slot < 5 && (i.magic || i.magicOptions?.length)).sort((p, q) => p.slot - q.slot);
   }
 
   /**
@@ -2343,29 +2344,51 @@ export class BattleScreen {
    */
   private magicWindow() {
     const ui = this.host.ui, x = JUJUTU.X, y = JUJUTU.Y, mx = x + Math.floor(JUJUTU.W / 2), my = y + Math.floor(JUJUTU.H / 2);
-    if (ui.mouse.rightClicked) { this.magicMenu = false; return; }
+    if (ui.mouse.rightClicked) { if (this.magicRing) this.magicRing = null; else this.magicMenu = false; return; }
     ui.hitBox(x, y, x + JUJUTU.W, y + JUJUTU.H, "bmagic-wnd", false);
     this.rects.push([x, y, x + JUJUTU.W, y + JUJUTU.H]);
     ui.image(JUJUTU.WND, mx, my + 4);
-    const mp = this.activeMp(); // 手动指挥时是队友自己的气
+    const mp = this.activeMp();
     const list = this.magics();
-    if (list.length === 0) ui.text(x + 30, y + 35, "没有咒术", FONT.WHITE);
-    list.forEach((m, i) => {
-      const id = `bmagic-${m.slot}`;
-      const color = m.magicField === MAGIC_FIELD_MAP ? FONT.GRAY : m.magicMp > mp ? FONT.RED : FONT.WHITE;
-      const name = m.magic, pad = Math.max(0, (16 * 8 - measure(name)) / 2); // CenteringStr(MAGIC_NAME_LEN)
-      const rowY = y + 35 + i * 28;
+    if (this.magicRing) {
+      const ring = this.magicRing;
+      ui.text(x + 30, y + 16, ring.name, FONT.YELLOW);
+      ui.text(x + 30, y + 35, "選擇要施放的魔法：", FONT.WHITE);
+      (ring.magicOptions || []).slice(0, 7).forEach((spell, i) => {
+        const id = `bmagic-spell-${ring.slot}-${spell.id}`, rowY = y + 62 + i * 25;
+        const color = spell.field === MAGIC_FIELD_MAP ? FONT.GRAY : spell.mp > mp ? FONT.RED : FONT.WHITE;
+        ui.hitBox(x + 22, rowY - 4, x + JUJUTU.W - 22, rowY + 18, id);
+        ui.text(x + 30, rowY, spell.name, color);
+        if (ui.hovered(id)) {
+          ui.text(x + 155, y + 183, `${String(spell.mp).padStart(2, " ")}/${String(mp).padStart(2, " ")}`, FONT.WHITE);
+          splitBytes(spell.memo, 22).forEach((l, k) => ui.text(x + 74, y + 208 + k * 24, l, FONT.WHITE));
+          ui.image(ring.image, x + 37, y + 220);
+        }
+        if (ui.clicked(id) && spell.field !== MAGIC_FIELD_MAP && spell.mp <= mp) {
+          const selected = { ...ring, magic: spell.name, magicMemo: spell.memo, magicMp: spell.mp, magicField: spell.field, magicTarget: spell.target, magicDead: spell.dead, magicFunc: spell.func, magicOption: spell.option, selectedMagicId: spell.id };
+          this.magicRing = null; this.magicMenu = false; this.magicItem = selected;
+          if (selected.magicTarget === M_MYSELF) this.submitMagic(selected, this.activeSlot());
+        }
+      });
+      if (ui.image(CG.CLOSE_BTN, mx, y + 272, "bmagic-close") && ui.clicked("bmagic-close")) this.magicRing = null;
+      return;
+    }
+    if (list.length === 0) ui.text(x + 30, y + 35, "沒有咒術", FONT.WHITE);
+    list.slice(0, 7).forEach((m, i) => {
+      const id = `bmagic-${m.slot}`, rowY = y + 35 + i * 28;
       ui.hitBox(x + 22, rowY - 4, x + JUJUTU.W - 22, rowY + 18, id);
-      ui.text(x + 30 + pad, rowY, name, color);
-      const clicked = ui.clicked(id);
+      ui.text(x + 30, rowY, m.name, FONT.WHITE);
       if (ui.hovered(id)) {
         ui.text(x + 155, y + 183, `${String(m.magicMp).padStart(2, " ")}/${String(mp).padStart(2, " ")}`, FONT.WHITE);
         splitBytes(m.magicMemo, 22).forEach((l, k) => ui.text(x + 74, y + 208 + k * 24, l, FONT.WHITE));
         ui.image(m.image, x + 37, y + 220);
       }
-      if (clicked && m.magicField !== MAGIC_FIELD_MAP && m.magicMp <= mp) {
-        this.magicMenu = false; this.magicItem = m;
-        if (m.magicTarget === M_MYSELF) this.submitMagic(m, this.activeSlot()); // 只能对自己：直接送出
+      if (ui.clicked(id)) {
+        if (m.magicOptions?.length) this.magicRing = m;
+        else if (m.magic && m.magicField !== MAGIC_FIELD_MAP && m.magicMp <= mp) {
+          this.magicMenu = false; this.magicItem = m;
+          if (m.magicTarget === M_MYSELF) this.submitMagic(m, this.activeSlot());
+        }
       }
     });
     if (ui.image(CG.CLOSE_BTN, mx, y + 272, "bmagic-close") && ui.clicked("bmagic-close")) this.magicMenu = false;
@@ -2376,7 +2399,7 @@ export class BattleScreen {
    * 单人送位置；我方全体 20、敌方全体 21、全体 22；"点哪边就是哪边"按点的那边送 20 / 21；一排按点的人在哪排送 26 / 25 / 23 / 24；
    * 不能对倒下的人用的咒术（deadTargetFlag 为假）倒下的人不能点。鼠标停着时同一组的人一起框起来。右键回到咒术窗口。
    */
-  private magicTarget(m: InvItem) {
+  private magicTarget(m: InvItem & { selectedMagicId?: number }) {
     this.chooseTarget(m.magicTarget, m.magicDead, (to) => this.submitMagic(m, to), () => { this.magicItem = null; this.magicMenu = true; });
   }
 
@@ -2435,10 +2458,10 @@ export class BattleScreen {
     }
   }
 
-  private submitMagic(m: InvItem, target: number) {
+  private submitMagic(m: InvItem & { selectedMagicId?: number }, target: number) {
     if (this.sent) return;
     this.sent = true; this.offButtons(); this.lastButton = "magic";
-    this.sendCmd("magic", target, m.slot);
+    this.sendCmd("magic", target, m.selectedMagicId === undefined ? m.slot : m.slot * 10000 + m.selectedMagicId);
     this.afterPlayer("magic");
   }
 
