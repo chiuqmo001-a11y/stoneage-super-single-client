@@ -147,9 +147,11 @@ func LoadItems(dataDir string) (map[int]*ItemDef, error) {
 				d.Ings = append(d.Ings, Ingredient{name, v(96 + i*2)})
 			}
 		}
-		// 可消耗料理（包含肉类回复道具）统一允许堆叠至 999；原本可堆叠的其他道具也提高至 999。
+		// 可消耗料理、药水与加工材料统一允许堆叠至 999；原本可堆叠的其他道具也提高至 999。
 // 装备与特殊唯一道具仍按原始 MaxPile（通常为 1）处理。
-		if d.Type == ItemDish || d.MaxPile > 1 {
+		stackableMaterial := d.CanMergeFrom || d.Type == ItemMetal || d.Type == ItemJewel
+		stackablePotion := d.Type == ItemOther && d.UseFunc != ""
+		if d.Type == ItemDish || stackablePotion || stackableMaterial || d.MaxPile > 1 {
 			d.MaxPile = 999
 		}
 		if d.AttackMin == 0 {
