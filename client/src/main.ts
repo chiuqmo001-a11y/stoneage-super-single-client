@@ -387,6 +387,15 @@ const app: App = {
     // 家族（lssproto_FM_recv 与 F 状态）
     const familyWnd = () => screen instanceof FieldScreen ? screen.menus.family : null;
     c.on("FamilyMsg", (m) => familyWnd()?.onMsg(m.text));
+    c.on("FriendCardList", (m) => {
+      if (screen instanceof FieldScreen) screen.menus.onFriendCardList(m.friends, m.incoming);
+    });
+    c.on("FriendCardResult", (m) => {
+      if (m.message) chat(m.message, FONT.YELLOW);
+      if (m.cmd === "incoming" || m.cmd === "updated" || (m.ok && ["accept", "reject", "remove", "request"].includes(m.cmd))) {
+        if (screen instanceof FieldScreen) screen.menus.friendCard.open && app.net?.send({ t: "FriendCard", cmd: "list", target: 0 });
+      }
+    });
     c.on("FamilyStatus", (m) => {
       familyStatus = m;
       if (field?.self) field.self.family = m.index > 0 ? m.name : "";
@@ -927,6 +936,7 @@ class FieldScreen implements Screen {
     settingsChanged: () => { if (field) { field.hideOthers = settings.hideOthers; field.showNames = settings.names; } applyCursor(); audio.apply(); },
     field: () => field,
     family: (text) => app.net?.send({ t: "Family", text }),
+    friendCard: (cmd, target = 0) => app.net?.send({ t: "FriendCard", cmd, target }),
     fmReply: (win, button, data) => app.net?.send({ t: "NpcWindowReply", id: win.id, seq: win.seq, button, data }),
     walking: () => !!field?.self?.moving(performance.now()),
     esc: () => keyPressed.has("Escape"),
@@ -1108,6 +1118,7 @@ class FieldScreen implements Screen {
       if (keyPressed.has("Ctrl+m")) assaPanel.openMap(); // 地图已移到外挂的「地图」页
       if (keyPressed.has("Ctrl+p")) this.menus.togglePets(); // JOY_CTRL_P
       if (keyPressed.has("Ctrl+a")) this.menus.toggleAlbum(); // JOY_CTRL_A：相簿
+      if (keyPressed.has("Ctrl+f")) this.menus.openFriendCard(); // 原版交換名片／名片簿
       if (keyPressed.has("Ctrl+w")) this.menus.actions.toggle(); // JOY_CTRL_W：动作窗口
       // F1~F8：记录文字（chat.cpp MAX_CHAT_REGISTY_STR 8，聊天设定 → 记录文字里改；F8 原版预设 "Hi"）。
       // 说出那句话（冒泡）；面前 1~2 格有 NPC / 地上的宠物时改成跟它对话（原版 F8 "Hi" 就能开 NPC 的对话窗）
@@ -1181,6 +1192,7 @@ class FieldScreen implements Screen {
     // 地上的东西与人物：滑鼠停着时显示名字/家族/转生/等级，人物按官方转生次数着色；别的玩家不显示耐久力与气（原版 mouse.cpp）。
     // 滑鼠停在窗口（含窗口的空白处）或对话框上时，不显示窗口后面的人
     const hov = !modal && !ui.overUi() ? f.actorAt(mouse.x, mouse.y) : null;
+    this.menus.setFriendTarget(hov?.kind === "player" && hov !== f.self ? hov.id : -1);
     if (hov && (hov.kind === "item" || hov.kind === "gold")) ui.bottomLine = hov.name;
     else if (hov && hov.kind === "pet") ui.bottomLine = `${hov.name}  Lv：${hov.level}`;
     else if (hov && hov.kind === "npc" && hov.name) {
