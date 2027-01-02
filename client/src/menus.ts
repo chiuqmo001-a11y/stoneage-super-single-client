@@ -11,6 +11,7 @@ import { ItemWindow } from "./items.ts";
 import { TradeWindow } from "./trade.ts";
 import { ActionWindow } from "./actions.ts";
 import { FamilyWindow } from "./family.ts";
+import { FriendCardWindow } from "./friendcard.ts";
 import { PetWindow } from "./pets.ts";
 import { VISIBLE_WARP_CATEGORIES, eraShortVer, floorRequiredEra } from "./quickwarp.ts";
 import type { Field } from "./field.ts";
@@ -131,6 +132,7 @@ export interface MenuHost {
   settingsChanged(): void;
   field(): Field | null;                        // 快捷传送窗显示目前的楼层名（还没进地图时为 null）
   family(text: string): void;                   // lssproto_FM_send
+  friendCard(cmd: string, target?: number): void;
   fmReply(win: S2CNpcWindow, button: number, data: string): void; // 家族窗口的 WN 回传
   walking(): boolean;
   esc(): boolean;                               // 本帧按了 Esc
@@ -166,6 +168,7 @@ export class Menus {
   readonly trade: TradeWindow;
   readonly actions: ActionWindow;
   readonly family: FamilyWindow;
+  readonly friendCard: FriendCardWindow;
   readonly petWnd: PetWindow;
   readonly quests: QuestWindow;
   readonly questList: QuestList;
@@ -198,6 +201,10 @@ export class Menus {
       name: () => host.status?.name ?? "", face: () => host.status?.face ?? 0, pets: () => this.pets?.pets ?? [],
       gold: () => this.items.inv.gold, maxGold: () => this.maxGold, walking: () => host.walking(),
     });
+    this.friendCard = new FriendCardWindow({
+      ui, send: (cmd, target = 0) => host.friendCard(cmd, target),
+      chat: (t) => host.chat(t, FONT.YELLOW), confirm: (t, done) => host.confirm(t, done),
+    });
     this.trade = new TradeWindow({
       ui, canvas: host.canvas, items: () => this.items.inv.items, pets: () => this.pets?.pets ?? [], ridePet: () => this.pets?.ride ?? -1,
       gold: () => this.items.inv.gold, send: (cmd, slot = 0, amount = 0) => host.trade(cmd, slot, amount),
@@ -216,13 +223,13 @@ export class Menus {
   /** 有窗口开着（CheckMenuFlag 等：这时画面上方的按钮不画） */
   windowOpen(): boolean {
     return this.statusOpen || this.systemOpen || this.petWnd.open || this.items.open || album.open
-      || this.actions.open || this.trade.open || this.family.open || this.quests.open;
+      || this.actions.open || this.trade.open || this.family.open || this.friendCard.open || this.quests.open;
   }
 
   /** 开着几个窗口（主程序按它的增减放开窗口 202 / 关窗口 203 的声音） */
   openCount(): number {
     return [this.statusOpen, this.systemOpen, this.petWnd.open, this.items.open, album.open, this.actions.open,
-      this.trade.open, this.family.open, this.quests.open].filter(Boolean).length;
+      this.trade.open, this.family.open, this.friendCard.open, this.quests.open].filter(Boolean).length;
   }
 
   /** 按 Esc 关闭当前最上层打开的任意菜单窗口（含背包、宠物、状态、系统等）；关掉了返回 true */
@@ -233,6 +240,7 @@ export class Menus {
     if (this.statusOpen) { this.statusOpen = false; return true; }
     if (album.open) { album.open = false; return true; }
     if (this.actions.open) { this.actions.toggle(); return true; }
+    if (this.friendCard.open) { this.friendCard.close(); return true; }
     if (this.family.open) { this.family.close(); return true; }
     if (this.trade.open) { this.trade.close(); return true; }
     if (this.systemOpen) { this.systemOpen = false; this.go("main"); return true; }
@@ -255,7 +263,7 @@ export class Menus {
   openClone() { this.closeOthers(); this.systemOpen = true; this.go("clone"); }
 
   /** 离开地图画面（进战斗、登出）：清理所有菜单子窗口的 DOM 输入框 */
-  leave() { this.petWnd.leave(); this.items.leave(); this.family.close(); this.trade.close(); this.removePhraseBoxes(); }
+  leave() { this.petWnd.leave(); this.items.leave(); this.family.close(); this.friendCard.close(); this.trade.close(); this.removePhraseBoxes(); }
 
   /** 战斗胜利后的结果窗口（menu.cpp BattleResultWndFlag），RESULT_WND_CLOSE_TIME 300 帧后自动关闭 */
   showResult(name: string, exp: number, lvUp: boolean, items: string[], pets: ResultPet[] = []) {
@@ -286,12 +294,16 @@ export class Menus {
     if (this.systemOpen && !this.systemAbove) this.systemWindow();
     this.actions.frame(this.rects);
     this.family.frame(this.rects, this.host.esc());
+    this.friendCard.frame(this.rects);
     this.quests.frame(this.rects, this.host.esc());
   }
 
 
   /** 家族功能钮（FIELD_FUNC_CHANNEL）：还没加入家族时"请先加入家族。"，否则开关家族选单 */
   openFamily() { this.family.toggle(); }
+  openFriendCard() { this.closeOthers(); this.friendCard.toggle(); }
+  setFriendTarget(id: number) { this.friendCard.target = id; }
+  onFriendCardList(friends: import("./proto.gen.ts").FriendCardEntry[], incoming: import("./proto.gen.ts").FriendCardEntry[]) { this.friendCard.setList(friends, incoming); }
 
   // ---------------- 状态窗口 ----------------
   // MakeWindowDisp(4, 4, 272, 360, 0, -1)：无边框窗口，中心 (mx, my) = (140, 184)，底图 CG_STATUS_WND 画在中心。
