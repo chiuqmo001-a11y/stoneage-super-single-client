@@ -31,7 +31,10 @@ func TestProfessionSpecializationIndependentOfEraCap(t *testing.T) {
 		e.jobSpec, e.jobLoaded = "", true
 		base := w.stats(e)
 
-		w.setJobSpec(e, "wolf")
+		w.eraJobClick(e, nil, 1) // 透過職業清單的第一列實際選擇白狼勇士。
+		if got := w.getJobSpec(e); got != "wolf" {
+			t.Fatalf("職業清單選擇後應保存 wolf，得到 %q", got)
+		}
 		wolf := w.stats(e)
 		if want := base.Atk + base.Atk*8/100; wolf.Atk != want || wolf.Critical != base.Critical+5 {
 			t.Errorf("白狼勇士應攻擊 +8%%、會心 +5：得到攻=%d 會心=%d，基準=%d/%d", wolf.Atk, wolf.Critical, base.Atk, base.Critical)
