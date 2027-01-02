@@ -276,3 +276,33 @@ func TestStayStopItem(t *testing.T) {
 		t.Error("应当说一句停了")
 	}
 }
+
+// 捡取药水与材料时，应合并进背包中同编号的堆叠，而不是占用新格位。
+func TestGroundPickupStacksPotionsAndMaterials(t *testing.T) {
+	w, g, _, picker, _, clb, _ := groundPair(t)
+	const potionID, materialID = 990001, 990002
+	g.Items[potionID] = &data.ItemDef{ID: potionID, Name: "测试药水", Type: data.ItemOther, UseFunc: "ITEM_useRecovery", MaxPile: 999}
+	g.Items[materialID] = &data.ItemDef{ID: materialID, Name: "测试材料", Type: data.ItemOther, CanMergeFrom: true, MaxPile: 999}
+
+	var floor, x, y, dir int
+	w.Do(func() {
+		e := w.players[picker]
+		floor, x, y, dir = e.floor, e.x, e.y, -1
+		e.inv[data.EquipSlots] = &Item{ID: potionID, Pile: 4}
+		e.inv[data.EquipSlots+1] = &Item{ID: materialID, Pile: 6}
+		w.putGround(floor, x, y, "item", "测试药水", 1, &ground{item: &Item{ID: potionID, Pile: 3}})
+		w.putGround(floor, x, y, "item", "测试材料", 1, &ground{item: &Item{ID: materialID, Pile: 5}})
+	})
+	clb.take()
+	w.PickUp(picker, dir)
+	w.PickUp(picker, dir)
+	w.Do(func() {
+		e := w.players[picker]
+		if got := e.inv[data.EquipSlots].count(); got != 7 {
+			t.Errorf("药水应由 4 堆叠为 7，得到 %d", got)
+		}
+		if got := e.inv[data.EquipSlots+1].count(); got != 11 {
+			t.Errorf("材料应由 6 堆叠为 11，得到 %d", got)
+		}
+	})
+}
