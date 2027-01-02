@@ -521,7 +521,7 @@ func (s *postgresStore) IncomingFriendRequests(ctx context.Context,id int64)([]F
  out:=[]FriendCard{};for rows.Next(){var f FriendCard;if err=rows.Scan(&f.ID,&f.Name);err!=nil{return nil,err};out=append(out,f)};return out,rows.Err()
 }
 func (s *postgresStore) ListFriends(ctx context.Context,id int64)([]FriendCard,error){
- rows,err:=s.db.QueryContext(ctx,`SELECT c.id,c.name FROM friends f JOIN characters c ON c.id=CASE WHEN f.char_low=? THEN f.char_high ELSE f.char_low END WHERE f.char_low=? OR f.char_high=? ORDER BY c.name`,id,id,id);if err!=nil{return nil,err};defer rows.Close()
+ rows,err:=s.db.QueryContext(ctx,`SELECT c.id,c.name FROM friends f JOIN characters c ON c.id=CASE WHEN f.char_low=? THEN f.char_high ELSE f.char_low END WHERE (f.char_low=? OR f.char_high=?) AND c.deleted=0 ORDER BY c.name`,id,id,id);if err!=nil{return nil,err};defer rows.Close()
  out:=[]FriendCard{};for rows.Next(){var f FriendCard;if err=rows.Scan(&f.ID,&f.Name);err!=nil{return nil,err};out=append(out,f)};return out,rows.Err()
 }
 func (s *postgresStore) AcceptFriendRequest(ctx context.Context,id,fromID int64)error{
