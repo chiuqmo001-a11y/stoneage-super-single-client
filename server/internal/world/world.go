@@ -4,6 +4,7 @@ package world
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"hash/fnv"
 	"log/slog"
@@ -521,6 +522,40 @@ func (w *World) Enter(c store.Character, cl Client) {
 }
 
 // hasItemWhere：身上（装备与道具栏）有没有符合条件的道具。
+// FriendCard handles original-style name-card exchange. All writes go through the persistent Store.
+func (w *World) FriendCard(charID int, cmd string, target int) {
+ w.Do(func() {
+  e:=w.players[charID]; if e==nil{return}
+  ctx:=context.Background()
+  fail:=func(msg string){e.client.Send(&proto.FriendCardResult{Cmd:cmd,OK:false,Message:msg})}
+  switch cmd {
+  case "request":
+   if target==charID { fail("不能與自己交換名片");return }
+   if w.players[target]==nil { fail("請從目前地圖選擇在線玩家");return }
+   if err:=w.db.CreateFriendRequest(ctx,int64(charID),int64(target));err!=nil {
+    if errors.Is(err,store.ErrExists){fail("已經是名片好友或申請已送出")}else{fail("送出交換名片申請失敗")};return
+   }
+   w.players[target].client.Send(&proto.FriendCardResult{Cmd:"incoming",OK:true,Message:e.name+" 向你提出交換名片"})
+   e.client.Send(&proto.FriendCardResult{Cmd:cmd,OK:true,Message:"已送出交換名片申請"})
+  case "list":
+   friends,err:=w.db.ListFriends(ctx,int64(charID));if err!=nil{fail("讀取名片簿失敗");return}
+   incoming,err:=w.db.IncomingFriendRequests(ctx,int64(charID));if err!=nil{fail("讀取交換申請失敗");return}
+   out:=make([]proto.FriendCardEntry,0,len(friends));for _,f:=range friends{out=append(out,proto.FriendCardEntry{ID:int(f.ID),Name:f.Name,Online:w.players[int(f.ID)]!=nil})}
+   req:=make([]proto.FriendCardEntry,0,len(incoming));for _,f:=range incoming{req=append(req,proto.FriendCardEntry{ID:int(f.ID),Name:f.Name,Online:w.players[int(f.ID)]!=nil})}
+   e.client.Send(&proto.FriendCardList{Friends:out,Incoming:req})
+  case "accept","reject":
+   var err error;if cmd=="accept"{err=w.db.AcceptFriendRequest(ctx,int64(charID),int64(target))}else{err=w.db.RejectFriendRequest(ctx,int64(charID),int64(target))}
+   if err!=nil{fail("找不到這筆交換申請");return}
+   e.client.Send(&proto.FriendCardResult{Cmd:cmd,OK:true,Message:map[bool]string{true:"已交換名片",false:"已拒絕交換名片"}[cmd=="accept"]})
+   if other:=w.players[target];other!=nil{other.client.Send(&proto.FriendCardResult{Cmd:"updated",OK:true,Message:e.name+" 已處理你的名片申請"})}
+  case "remove":
+   if err:=w.db.RemoveFriend(ctx,int64(charID),int64(target));err!=nil{fail("刪除名片失敗");return}
+   e.client.Send(&proto.FriendCardResult{Cmd:cmd,OK:true,Message:"已刪除名片"})
+  default: fail("未知的名片操作")
+  }
+ })
+}
+
 func (w *World) hasItemWhere(e *entity, ok func(*data.ItemDef) bool) bool {
 	for _, it := range e.inv {
 		if d := w.itemDef(it); d != nil && ok(d) {
