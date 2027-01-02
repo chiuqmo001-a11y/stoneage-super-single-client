@@ -1,0 +1,27 @@
+name: Friend card store tests
+
+on:
+  push:
+    branches: [login-input-fix-test]
+    paths:
+      - "server/internal/store/**"
+      - ".github/workflows/friend-card-test.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  friend-card:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    defaults:
+      run:
+        working-directory: server
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: server/go.mod
+          cache-dependency-path: server/go.sum
+      - name: Test friend-card exchange persistence
+        run: go test ./internal/store -run '^TestFriendCardExchange$' -count=1
