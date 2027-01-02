@@ -11,6 +11,11 @@ const (
 	CustomPoisonBowID   = 990101
 	CustomMirrorAmuletID = 990102
 	CustomGraceArmourID = 990103
+	CustomEarthRingID   = 990104
+	CustomWaterRingID   = 990105
+	CustomFireRingID    = 990106
+	CustomWindRingID    = 990107
+	CustomDoomRingID    = 990108
 
 	customPoisonMagicID = 990101
 	customMirrorMagicID = 990102
@@ -66,6 +71,23 @@ func ApplyCustomItems(items map[int]*ItemDef) error {
 	grace.Mods[ModHP] = [2]int{999, 999}
 	grace.MagicID, grace.MagicMP = 25, 0
 
+	ringSource := items[19641]
+	if ringSource == nil || ringSource.Type != ItemRing {
+		return fmt.Errorf("custom magic ring source 19641 missing or is not a ring")
+	}
+	ring := func(id int, name string, spells []int) *ItemDef {
+		d := clone(ringSource, id, name, "可施放多種攻擊魔法；不消耗 MP")
+		d.MagicIDs = append([]int(nil), spells...)
+		d.MagicID, d.MagicMP = -1, 0
+		return d
+	}
+	earth := ring(CustomEarthRingID, "大地魔法戒指", []int{301, 302, 303, 304, 305, 306})
+	water := ring(CustomWaterRingID, "海洋魔法戒指", []int{307, 308, 309, 310, 311, 312})
+	fire := ring(CustomFireRingID, "烈焰魔法戒指", []int{313, 314, 315, 316, 317, 318})
+	wind := ring(CustomWindRingID, "疾風魔法戒指", []int{319, 320, 321, 322, 323, 324})
+	doom := ring(CustomDoomRingID, "毀天滅地戒指", []int{325})
+
 	items[poison.ID], items[mirror.ID], items[grace.ID] = poison, mirror, grace
+	items[earth.ID], items[water.ID], items[fire.ID], items[wind.ID], items[doom.ID] = earth, water, fire, wind, doom
 	return nil
 }
