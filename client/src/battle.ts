@@ -2461,7 +2461,7 @@ export class BattleScreen {
   private submitMagic(m: InvItem & { selectedMagicId?: number }, target: number) {
     if (this.sent) return;
     this.sent = true; this.offButtons(); this.lastButton = "magic";
-    this.sendCmd("magic", target, m.selectedMagicId === undefined ? m.slot : m.slot * 10000 + m.selectedMagicId);
+    this.sendCmd("magic", target, m.selectedMagicId === undefined ? m.slot : 1000000 + m.slot * 10000 + m.selectedMagicId);
     this.afterPlayer("magic");
   }
 
