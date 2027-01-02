@@ -25,12 +25,13 @@ export class FriendCardWindow {
   }
   frame(rects: [number, number, number, number][]) {
     if (!this.open) return;
-    const ui = this.host.ui, x = 190, y = 112, w = 420, h = 376;
+    const ui = this.host.ui, x = 190, y = 100, w = 420, h = 420;
     ui.hitBox(x, y, x + w, y + h, "friend-card-window", false);
     ui.box(x, y, x + w, y + h, "#25212b", true);
     ui.box(x + 2, y + 2, x + w - 2, y + h - 2, "#b7a6c8", false);
     rects.push([x, y, x + w, y + h]);
     ui.text(x + 18, y + 14, "交換名片／名片簿", FONT.YELLOW);
+    if (ui.textButton(x + 270, y + 14, "[重新整理]", FONT.WHITE, "friend-refresh")) this.host.send("list");
     if (ui.textButton(x + w - 52, y + 14, "[關閉]", FONT.WHITE, "friend-close")) this.close();
 
     ui.text(x + 18, y + 48, "目前指向的玩家：", FONT.WHITE);
@@ -61,6 +62,6 @@ export class FriendCardWindow {
         this.host.confirm(`確定刪除與 ${p.name} 的名片嗎？`, (yes) => { if (yes) this.host.send("remove", p.id); });
       }
     });
-    if (ui.textButton(x + 18, y + h - 26, "[重新整理]", FONT.WHITE, "friend-refresh")) this.host.send("list");
+
   }
 }
