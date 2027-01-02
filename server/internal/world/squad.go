@@ -110,6 +110,10 @@ func (w *World) equipItems(e *entity) []proto.InvItem {
 			x := &items[len(items)-1]
 			x.Magic, x.MagicMemo, x.MagicMp, x.MagicField, x.MagicTarget, x.MagicDead, x.MagicFunc, x.MagicOption = m.Name, m.Comment, mp, m.Field, m.Target, m.Dead, m.Func, m.Option
 		}
+		if def.MagicIDs != nil {
+			x := &items[len(items)-1]
+			for _, id := range def.MagicIDs { if m := w.game.Battle.Magics[id]; m != nil { x.MagicOptions = append(x.MagicOptions, proto.MagicOption{ID:id, Name:m.Name, Memo:m.Comment, MP:0, Field:m.Field, Target:m.Target, Dead:m.Dead, Func:m.Func, Option:m.Option}) } }
+		}
 	}
 	return items
 }
