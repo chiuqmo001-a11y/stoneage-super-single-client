@@ -43,11 +43,6 @@ func TestProfessionSpecializationIndependentOfEraCap(t *testing.T) {
 		if wolfFighter.Atk != wolf.Atk || wolfFighter.Critical != wolf.Critical {
 			t.Errorf("白狼勇士加成未進入實際戰鬥角色：攻=%d 會心=%d", wolfFighter.Atk, wolfFighter.Critical)
 		}
-		wolfBattle := w.playerFighter(e, 0)
-		if wolfBattle.Atk != wolf.Atk || wolfBattle.Critical != wolf.Critical {
-			t.Errorf("白狼勇士加成未進入實際戰鬥：攻=%d 會心=%d", wolfBattle.Atk, wolfBattle.Critical)
-		}
-
 		w.setJobSpec(e, "hunter")
 		hunter := w.stats(e)
 		if want := base.Quick + base.Quick*8/100; hunter.Quick != want || hunter.Avoid != base.Avoid+5 {
@@ -57,11 +52,6 @@ func TestProfessionSpecializationIndependentOfEraCap(t *testing.T) {
 		if hunterFighter.Quick != hunter.Quick || hunterFighter.Avoid != hunter.Avoid {
 			t.Errorf("追獵者加成未進入實際戰鬥角色：敏捷=%d 回避=%d", hunterFighter.Quick, hunterFighter.Avoid)
 		}
-		hunterBattle := w.playerFighter(e, 0)
-		if hunterBattle.Quick != hunter.Quick || hunterBattle.Avoid != hunter.Avoid {
-			t.Errorf("追獵者加成未進入實際戰鬥：敏=%d 回避=%d", hunterBattle.Quick, hunterBattle.Avoid)
-		}
-
 		w.setJobSpec(e, "mage")
 		mage := w.stats(e)
 		if want := base.MaxHP + base.MaxHP*8/100; mage.MaxHP != want {
@@ -77,15 +67,20 @@ func TestProfessionSpecializationIndependentOfEraCap(t *testing.T) {
 		if mageFighter.MaxHP != mage.MaxHP || mageFighter.Def != mage.Def || mageFighter.MaxMP != mage.MaxMP {
 			t.Errorf("暗靈法師加成未進入實際戰鬥角色：HP=%d 防禦=%d MP=%d", mageFighter.MaxHP, mageFighter.Def, mageFighter.MaxMP)
 		}
-		mageBattle := w.playerFighter(e, 0)
-		if mageBattle.MaxHP != mage.MaxHP || mageBattle.Def != mage.Def || mageBattle.MaxMP != mage.MaxMP {
-			t.Errorf("暗靈法師加成未進入實際戰鬥：HP=%d 防=%d MP=%d", mageBattle.MaxHP, mageBattle.Def, mageBattle.MaxMP)
+		// 再切回白狼：效果必須回到原值，不能把前一職業的加成疊上去。
+		w.eraJobClick(e, nil, 1)
+		wolfAgain := w.stats(e)
+		if wolfAgain.Atk != wolf.Atk || wolfAgain.Critical != wolf.Critical {
+			t.Errorf("切回白狼後加成不應累加：首次攻/會心=%d/%d，再次=%d/%d", wolf.Atk, wolf.Critical, wolfAgain.Atk, wolfAgain.Critical)
+		}
+		if got := w.getJobSpec(e); got != "wolf" {
+			t.Errorf("切回白狼後職業應保存為 wolf，得到 %q", got)
 		}
 
 		// 模擬重新登入時清掉記憶體快取，確認角色專屬 KV 可還原職業。
 		e.jobSpec, e.jobLoaded = "", false
-		if got := w.getJobSpec(e); got != "mage" {
-			t.Errorf("重新載入應還原暗靈法師，得到 %q", got)
+		if got := w.getJobSpec(e); got != "wolf" {
+			t.Errorf("重新載入應還原白狼勇士，得到 %q", got)
 		}
 		// 職業開放不能連帶放寬版本封頂。
 		if got := w.getEra(e); got != Era40 {
