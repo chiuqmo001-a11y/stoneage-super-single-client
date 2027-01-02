@@ -513,6 +513,7 @@ func (s *postgresStore) CreateFriendRequest(ctx context.Context,fromID,toID int6
  var count int;if err:=s.db.QueryRowContext(ctx,`SELECT count(*) FROM characters WHERE deleted=0 AND id IN (?,?)`,fromID,toID).Scan(&count);err!=nil{return err};if count!=2{return ErrNotFound}
  lo,hi:=fromID,toID;if lo>hi{lo,hi=hi,lo};var exists int
  if err:=s.db.QueryRowContext(ctx,`SELECT count(*) FROM friends WHERE char_low=? AND char_high=?`,lo,hi).Scan(&exists);err!=nil{return err};if exists>0{return ErrExists}
+ if err:=s.db.QueryRowContext(ctx,`SELECT count(*) FROM friend_requests WHERE (from_char=? AND to_char=?) OR (from_char=? AND to_char=?)`,fromID,toID,toID,fromID).Scan(&exists);err!=nil{return err};if exists>0{return ErrExists}
  _,err:=s.db.ExecContext(ctx,`INSERT INTO friend_requests(from_char,to_char,created_at) VALUES(?,?,?)`,fromID,toID,time.Now().Unix());if err!=nil && strings.Contains(strings.ToLower(err.Error()),"duplicate"){return ErrExists};return err
 }
 func (s *postgresStore) IncomingFriendRequests(ctx context.Context,id int64)([]FriendCard,error){
