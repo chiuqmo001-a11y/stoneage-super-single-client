@@ -2355,7 +2355,7 @@ export class BattleScreen {
       ui.text(x + 30, y + 16, ring.name, FONT.YELLOW);
       ui.text(x + 30, y + 35, "選擇要施放的魔法：", FONT.WHITE);
       (ring.magicOptions || []).slice(0, 7).forEach((spell, i) => {
-        const id = `bmagic-spell-${ring.slot}-${spell.id}`, rowY = y + 62 + i * 25;
+        const id = `bmagic-spell-${ring.slot}-${spell.id}`, rowY = y + 48 + i * 22;
         const color = spell.field === MAGIC_FIELD_MAP ? FONT.GRAY : spell.mp > mp ? FONT.RED : FONT.WHITE;
         ui.hitBox(x + 22, rowY - 4, x + JUJUTU.W - 22, rowY + 18, id);
         ui.text(x + 30, rowY, spell.name, color);
