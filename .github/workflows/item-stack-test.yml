@@ -34,4 +34,4 @@ jobs:
       - name: Test ground pickup stacking
         run: go test ./internal/world -run "^TestGroundPickupStacksPotionsAndMaterials$" -count=1 -timeout 120s
 
-# Re-run targeted item stacking checks after refining per-item cap assertions.
+# Re-run targeted item stacking checks after profession test compatibility fix.
