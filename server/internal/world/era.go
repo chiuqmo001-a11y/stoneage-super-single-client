@@ -157,11 +157,11 @@ var eraDefs = []eraDef{
 		BossName: "6.0终章·海贼王幽灵舰队", BossLv: 125,
 		BossEIDs:  []int{2049, 2138, 1979, 1980, 2057},
 		RefineCap: 9, TowerCap: 23, RewardV: 120, RewardS: 8,
-		UnlockNote: "解锁 7.0《石头就业所》：三大职业专精徽章、精炼+10、试炼塔24~25层、7.0庄园踢馆！",
+		UnlockNote: "解锁 7.0《石头就业所》：装备精炼+10、试炼塔24~25层、7.0庄园踢馆！（三大职业专精已独立开放）",
 	},
 	{
 		Era: Era70, Ver: "7.0", Title: "石头就业所",
-		Summary: "开放三大职业专精(白狼/追猎/暗灵)、装备精炼+10、试炼塔至25层",
+		Summary: "开放石头就业所相关地图与任务、装备精炼+10、试炼塔至25层（三大职业专精已独立开放）",
 		NeedLv:  120, NeedTrans: 3,
 		BossName: "7.0终章·三大职业宗师试炼", BossLv: 132,
 		BossEIDs:  []int{2449, 2451, 2452, 2453, 2454},
