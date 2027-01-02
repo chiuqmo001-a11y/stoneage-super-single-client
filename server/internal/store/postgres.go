@@ -31,6 +31,21 @@ CREATE TABLE IF NOT EXISTS dengon (board TEXT NOT NULL, id INTEGER NOT NULL, tex
 CREATE TABLE IF NOT EXISTS mails (id BIGSERIAL PRIMARY KEY, to_char BIGINT NOT NULL, body TEXT NOT NULL, created_at BIGINT NOT NULL);
 CREATE TABLE IF NOT EXISTS families (id INTEGER PRIMARY KEY, data TEXT NOT NULL);
 CREATE TABLE IF NOT EXISTS kv (key TEXT PRIMARY KEY, value TEXT NOT NULL);
+-- Friend-card exchange is stored separately from the legacy AddressBook character field.
+CREATE TABLE IF NOT EXISTS friend_requests (
+ from_char BIGINT NOT NULL REFERENCES characters(id) ON DELETE CASCADE,
+ to_char BIGINT NOT NULL REFERENCES characters(id) ON DELETE CASCADE,
+ created_at BIGINT NOT NULL,
+ PRIMARY KEY(from_char,to_char), CHECK(from_char <> to_char)
+);
+CREATE INDEX IF NOT EXISTS friend_requests_to ON friend_requests(to_char,created_at);
+CREATE TABLE IF NOT EXISTS friends (
+ char_low BIGINT NOT NULL REFERENCES characters(id) ON DELETE CASCADE,
+ char_high BIGINT NOT NULL REFERENCES characters(id) ON DELETE CASCADE,
+ created_at BIGINT NOT NULL,
+ PRIMARY KEY(char_low,char_high), CHECK(char_low < char_high)
+);
+CREATE INDEX IF NOT EXISTS friends_high ON friends(char_high,char_low);
 `;
 
 type postgresStore struct { db *pgDB }
@@ -486,6 +501,39 @@ func (s *postgresStore) SaveProgressesAndKV(ctx context.Context, kvs map[string]
 		}
 	}
 	return tx.Commit()
+}
+
+// Friend-card persistence (PostgreSQL / Neon).
+func (s *postgresStore) FindCharacterByName(ctx context.Context,name string)(FriendCard,error){
+ var f FriendCard;err:=s.db.QueryRowContext(ctx,`SELECT id,name FROM characters WHERE deleted=0 AND lower(name)=lower(?)`,strings.TrimSpace(name)).Scan(&f.ID,&f.Name)
+ if errors.Is(err,sql.ErrNoRows){return FriendCard{},ErrNotFound};return f,err
+}
+func (s *postgresStore) CreateFriendRequest(ctx context.Context,fromID,toID int64)error{
+ if fromID==toID{return ErrNotFound}
+ var count int;if err:=s.db.QueryRowContext(ctx,`SELECT count(*) FROM characters WHERE deleted=0 AND id IN (?,?)`,fromID,toID).Scan(&count);err!=nil{return err};if count!=2{return ErrNotFound}
+ lo,hi:=fromID,toID;if lo>hi{lo,hi=hi,lo};var exists int
+ if err:=s.db.QueryRowContext(ctx,`SELECT count(*) FROM friends WHERE char_low=? AND char_high=?`,lo,hi).Scan(&exists);err!=nil{return err};if exists>0{return ErrExists}
+ if err:=s.db.QueryRowContext(ctx,`SELECT count(*) FROM friend_requests WHERE (from_char=? AND to_char=?) OR (from_char=? AND to_char=?)`,fromID,toID,toID,fromID).Scan(&exists);err!=nil{return err};if exists>0{return ErrExists}
+ _,err:=s.db.ExecContext(ctx,`INSERT INTO friend_requests(from_char,to_char,created_at) VALUES(?,?,?)`,fromID,toID,time.Now().Unix());if err!=nil && strings.Contains(strings.ToLower(err.Error()),"duplicate"){return ErrExists};return err
+}
+func (s *postgresStore) IncomingFriendRequests(ctx context.Context,id int64)([]FriendCard,error){
+ rows,err:=s.db.QueryContext(ctx,`SELECT c.id,c.name FROM friend_requests r JOIN characters c ON c.id=r.from_char WHERE r.to_char=? AND c.deleted=0 ORDER BY r.created_at`,id);if err!=nil{return nil,err};defer rows.Close()
+ out:=[]FriendCard{};for rows.Next(){var f FriendCard;if err=rows.Scan(&f.ID,&f.Name);err!=nil{return nil,err};out=append(out,f)};return out,rows.Err()
+}
+func (s *postgresStore) ListFriends(ctx context.Context,id int64)([]FriendCard,error){
+ rows,err:=s.db.QueryContext(ctx,`SELECT c.id,c.name FROM friends f JOIN characters c ON c.id=CASE WHEN f.char_low=? THEN f.char_high ELSE f.char_low END WHERE (f.char_low=? OR f.char_high=?) AND c.deleted=0 ORDER BY c.name`,id,id,id);if err!=nil{return nil,err};defer rows.Close()
+ out:=[]FriendCard{};for rows.Next(){var f FriendCard;if err=rows.Scan(&f.ID,&f.Name);err!=nil{return nil,err};out=append(out,f)};return out,rows.Err()
+}
+func (s *postgresStore) AcceptFriendRequest(ctx context.Context,id,fromID int64)error{
+ tx,err:=s.db.BeginTx(ctx,nil);if err!=nil{return err};defer tx.Rollback()
+ res,err:=tx.ExecContext(ctx,`DELETE FROM friend_requests WHERE from_char=? AND to_char=?`,fromID,id);if err!=nil{return err};n,_:=res.RowsAffected();if n==0{return ErrNotFound}
+ lo,hi:=fromID,id;if lo>hi{lo,hi=hi,lo};if _,err=tx.ExecContext(ctx,`INSERT INTO friends(char_low,char_high,created_at) VALUES(?,?,?) ON CONFLICT(char_low,char_high) DO NOTHING`,lo,hi,time.Now().Unix());err!=nil{return err};return tx.Commit()
+}
+func (s *postgresStore) RejectFriendRequest(ctx context.Context,id,fromID int64)error{
+ res,err:=s.db.ExecContext(ctx,`DELETE FROM friend_requests WHERE from_char=? AND to_char=?`,fromID,id);if err!=nil{return err};n,_:=res.RowsAffected();if n==0{return ErrNotFound};return nil
+}
+func (s *postgresStore) RemoveFriend(ctx context.Context,id,other int64)error{
+ lo,hi:=id,other;if lo>hi{lo,hi=hi,lo};_,err:=s.db.ExecContext(ctx,`DELETE FROM friends WHERE char_low=? AND char_high=?`,lo,hi);return err
 }
 
 func (s *postgresStore) SaveMultiProgress(ctx context.Context, chars ...Character) error {

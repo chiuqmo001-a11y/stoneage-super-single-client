@@ -21,6 +21,8 @@ var (
 	ErrNoSecret = errors.New("这个账号没有设定安全码")
 )
 
+type FriendCard struct { ID int64; Name string }
+
 type Account struct {
 	ID   int64
 	Name string
@@ -94,6 +96,14 @@ type Store interface {
 	SavePosition(ctx context.Context, charID int64, floor, x, y, dir int) error
 	AddLogin(ctx context.Context, charID int64) error    // 登录次数 +1（角色选择界面显示）
 	SaveProgress(ctx context.Context, c Character) error // 战斗、升级、加点、回复之后保存等级与各项数值
+	// 名片交換：申請由收件人決定；接受後建立對稱關係。
+	FindCharacterByName(ctx context.Context, name string) (FriendCard, error)
+	CreateFriendRequest(ctx context.Context, fromID, toID int64) error
+	IncomingFriendRequests(ctx context.Context, charID int64) ([]FriendCard, error)
+	ListFriends(ctx context.Context, charID int64) ([]FriendCard, error)
+	AcceptFriendRequest(ctx context.Context, charID, fromID int64) error
+	RejectFriendRequest(ctx context.Context, charID, fromID int64) error
+	RemoveFriend(ctx context.Context, charID, otherID int64) error
 	// 传言板（npc_dengon.c 的 ./Dengon/<楼层>_<x>_<y> 档）：每块板的留言按编号从 1 递增，只留最新的 DengonKeep 则
 	DengonMaxID(ctx context.Context, board string) (int, error)
 	DengonPosts(ctx context.Context, board string, fromID, toID int) (map[int]string, error)
@@ -119,6 +129,48 @@ type Store interface {
 	SaveMultiProgress(ctx context.Context, chars ...Character) error
 	BackupTo(ctx context.Context, dst string) error
 	Close() error
+}
+
+// 名片簿資料操作。角色名稱採不分大小寫精確比對，避免錯加相似名稱。
+func (s *sqliteStore) FindCharacterByName(ctx context.Context, name string) (FriendCard, error) {
+ var f FriendCard
+ err := s.db.QueryRowContext(ctx, `SELECT id,name FROM characters WHERE deleted=0 AND lower(name)=lower(?)`, strings.TrimSpace(name)).Scan(&f.ID,&f.Name)
+ if errors.Is(err,sql.ErrNoRows) { return FriendCard{},ErrNotFound }; return f,err
+}
+func (s *sqliteStore) CreateFriendRequest(ctx context.Context, fromID,toID int64) error {
+ if fromID==toID { return ErrNotFound }
+ var count int
+ if err:=s.db.QueryRowContext(ctx,`SELECT count(*) FROM characters WHERE deleted=0 AND id IN (?,?)`,fromID,toID).Scan(&count);err!=nil{return err}
+ if count!=2{return ErrNotFound}
+ lo,hi:=fromID,toID;if lo>hi{lo,hi=hi,lo}
+ var exists int
+ if err:=s.db.QueryRowContext(ctx,`SELECT count(*) FROM friends WHERE char_low=? AND char_high=?`,lo,hi).Scan(&exists);err!=nil{return err}
+ if exists>0{return ErrExists}
+ if err:=s.db.QueryRowContext(ctx,`SELECT count(*) FROM friend_requests WHERE (from_char=? AND to_char=?) OR (from_char=? AND to_char=?)`,fromID,toID,toID,fromID).Scan(&exists);err!=nil{return err}
+ if exists>0{return ErrExists}
+ _,err:=s.db.ExecContext(ctx,`INSERT INTO friend_requests(from_char,to_char,created_at) VALUES(?,?,?)`,fromID,toID,time.Now().Unix())
+ if err!=nil && isUnique(err){return ErrExists};return err
+}
+
+func (s *sqliteStore) IncomingFriendRequests(ctx context.Context,id int64)([]FriendCard,error){
+ rows,err:=s.db.QueryContext(ctx,`SELECT c.id,c.name FROM friend_requests r JOIN characters c ON c.id=r.from_char WHERE r.to_char=? AND c.deleted=0 ORDER BY r.created_at`,id); if err!=nil{return nil,err}; defer rows.Close()
+ out:=[]FriendCard{}; for rows.Next(){var f FriendCard;if err=rows.Scan(&f.ID,&f.Name);err!=nil{return nil,err};out=append(out,f)};return out,rows.Err()
+}
+func (s *sqliteStore) ListFriends(ctx context.Context,id int64)([]FriendCard,error){
+ rows,err:=s.db.QueryContext(ctx,`SELECT c.id,c.name FROM friends f JOIN characters c ON c.id=CASE WHEN f.char_low=? THEN f.char_high ELSE f.char_low END WHERE (f.char_low=? OR f.char_high=?) AND c.deleted=0 ORDER BY c.name`,id,id,id);if err!=nil{return nil,err};defer rows.Close()
+ out:=[]FriendCard{};for rows.Next(){var f FriendCard;if err=rows.Scan(&f.ID,&f.Name);err!=nil{return nil,err};out=append(out,f)};return out,rows.Err()
+}
+func (s *sqliteStore) AcceptFriendRequest(ctx context.Context,id,fromID int64) error {
+ tx,err:=s.db.BeginTx(ctx,nil);if err!=nil{return err};defer tx.Rollback()
+ res,err:=tx.ExecContext(ctx,`DELETE FROM friend_requests WHERE from_char=? AND to_char=?`,fromID,id);if err!=nil{return err};n,_:=res.RowsAffected();if n==0{return ErrNotFound}
+ lo,hi:=fromID,id;if lo>hi{lo,hi=hi,lo}
+ if _,err=tx.ExecContext(ctx,`INSERT OR IGNORE INTO friends(char_low,char_high,created_at) VALUES(?,?,?)`,lo,hi,time.Now().Unix());err!=nil{return err};return tx.Commit()
+}
+func (s *sqliteStore) RejectFriendRequest(ctx context.Context,id,fromID int64) error {
+ res,err:=s.db.ExecContext(ctx,`DELETE FROM friend_requests WHERE from_char=? AND to_char=?`,fromID,id);if err!=nil{return err};n,_:=res.RowsAffected();if n==0{return ErrNotFound};return nil
+}
+func (s *sqliteStore) RemoveFriend(ctx context.Context,id,other int64) error {
+ lo,hi:=id,other;if lo>hi{lo,hi=hi,lo};_,err:=s.db.ExecContext(ctx,`DELETE FROM friends WHERE char_low=? AND char_high=?`,lo,hi);return err
 }
 
 // DengonKeep 是 DENGONFILELINENUM：每块传言板保留的留言数（档案是 1000 行的环）。
@@ -155,6 +207,23 @@ CREATE TABLE IF NOT EXISTS dengon (
 	text TEXT NOT NULL,
 	PRIMARY KEY (board, id)
 );
+-- 名片交换独立于旧存档 AddressBook 栏位。
+CREATE TABLE IF NOT EXISTS friend_requests (
+	from_char INTEGER NOT NULL REFERENCES characters(id) ON DELETE CASCADE,
+	to_char INTEGER NOT NULL REFERENCES characters(id) ON DELETE CASCADE,
+	created_at INTEGER NOT NULL,
+	PRIMARY KEY (from_char, to_char),
+	CHECK (from_char <> to_char)
+);
+CREATE INDEX IF NOT EXISTS friend_requests_to ON friend_requests(to_char, created_at);
+CREATE TABLE IF NOT EXISTS friends (
+	char_low INTEGER NOT NULL REFERENCES characters(id) ON DELETE CASCADE,
+	char_high INTEGER NOT NULL REFERENCES characters(id) ON DELETE CASCADE,
+	created_at INTEGER NOT NULL,
+	PRIMARY KEY (char_low, char_high),
+	CHECK (char_low < char_high)
+);
+CREATE INDEX IF NOT EXISTS friends_high ON friends(char_high, char_low);
 `
 
 // 增量加列：旧库缺列时补上（已存在则忽略报错）

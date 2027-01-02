@@ -1,0 +1,29 @@
+name: Client build
+
+on:
+  push:
+    branches: [login-input-fix-test]
+    paths:
+      - "client/src/**"
+      - "client/build.mjs"
+      - "client/index.html"
+      - ".github/workflows/client-build.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Set up Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Build browser client
+        run: node client/build.mjs
+      - name: Verify entrypoint
+        run: test -s client/dist/main.js

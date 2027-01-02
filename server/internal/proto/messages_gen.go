@@ -346,6 +346,13 @@ type Family struct {
 
 func (*Family) MsgType() string { return "Family" }
 
+type FriendCard struct {
+	Cmd string `json:"cmd,omitempty"`
+	Target int `json:"target,omitempty"`
+}
+
+func (*FriendCard) MsgType() string { return "FriendCard" }
+
 type Action struct {
 	X      int `json:"x,omitempty"`
 	Y      int `json:"y,omitempty"`
@@ -788,6 +795,27 @@ type FamilyMsg struct {
 }
 
 func (*FamilyMsg) MsgType() string { return "FamilyMsg" }
+
+type FriendCardEntry struct {
+	ID int `json:"id,omitempty"`
+	Name string `json:"name,omitempty"`
+	Online bool `json:"online,omitempty"`
+}
+
+type FriendCardResult struct {
+	Cmd string `json:"cmd,omitempty"`
+	OK bool `json:"ok,omitempty"`
+	Message string `json:"message,omitempty"`
+}
+
+func (*FriendCardResult) MsgType() string { return "FriendCardResult" }
+
+type FriendCardList struct {
+	Friends []FriendCardEntry `json:"friends,omitempty"`
+	Incoming []FriendCardEntry `json:"incoming,omitempty"`
+}
+
+func (*FriendCardList) MsgType() string { return "FriendCardList" }
 
 type FamilyStatus struct {
 	Index   int    `json:"index,omitempty"`
@@ -1284,6 +1312,8 @@ func DecodeClient(data []byte) (Message, error) {
 		m = &SetFlags{}
 	case "Family":
 		m = &Family{}
+	case "FriendCard":
+		m = &FriendCard{}
 	case "Action":
 		m = &Action{}
 	case "Mind":

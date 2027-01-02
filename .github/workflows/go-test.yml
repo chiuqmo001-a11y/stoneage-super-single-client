@@ -2,7 +2,7 @@ name: Go tests
 
 on:
   push:
-    branches: [mobile-web-dev]
+    branches: [mobile-web-dev, login-input-fix-test]
     paths:
       - "server/**"
       - ".github/workflows/go-test.yml"

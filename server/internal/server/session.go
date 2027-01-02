@@ -122,11 +122,34 @@ type session struct {
 	done    chan struct{} // run 结束（已经 leaveWorld）时关闭；顶号的新连线等它
 }
 
+// SendFriendCardTo routes name-card notifications through the server-wide online session map,
+// so players on different lines receive the same updates.
+func (s *session) SendFriendCardTo(charID int64, msg *proto.FriendCardResult) bool {
+	s.srv.mu.Lock()
+	target := s.srv.online[charID]
+	s.srv.mu.Unlock()
+	if target == nil { return false }
+	target.Send(msg)
+	return true
+}
+
 // Account 是登录的账号名（世界按它判断是不是 GM，World.GMs）。
 func (s *session) Account() string { return s.account.Name }
 
 // Send 实现 world.Client。队列满说明客户端太慢，直接断开，避免拖慢世界协程。
 func (s *session) Send(m proto.Message) {
+	// 名片簿在線狀態必須查整個 Server 的角色會話表，而不是只查目前這條 World。
+	// 同一角色可在任一線上登入，Server.online 已負責跨線唯一性。
+	if list, ok := m.(*proto.FriendCardList); ok {
+		s.srv.mu.Lock()
+		for i := range list.Friends {
+			list.Friends[i].Online = s.srv.online[int64(list.Friends[i].ID)] != nil
+		}
+		for i := range list.Incoming {
+			list.Incoming[i].Online = s.srv.online[int64(list.Incoming[i].ID)] != nil
+		}
+		s.srv.mu.Unlock()
+	}
 	b, err := proto.Encode(m)
 	if err != nil {
 		s.log.Error("编码失败", "err", err)
@@ -527,6 +550,8 @@ func (s *session) handleWorld(m proto.Message) {
 		w.Duel(id)
 	case *proto.Family:
 		w.Family(id, m.Text)
+	case *proto.FriendCard:
+		w.FriendCard(id, m.Cmd, m.Target)
 	case *proto.SetFlags:
 		w.SetFlags(id, m.Flags)
 	case *proto.Party:

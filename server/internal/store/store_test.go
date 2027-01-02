@@ -59,3 +59,38 @@ func TestStore(t *testing.T) {
 		t.Fatalf("删除后名字应可重用：%v", err)
 	}
 }
+
+func TestFriendCardExchange(t *testing.T) {
+ ctx := context.Background()
+ s, err := OpenSQLite(filepath.Join(t.TempDir(), "friends.db"))
+ if err != nil { t.Fatal(err) }
+ defer s.Close()
+ a, err := s.CreateAccount(ctx, "FriendA", "secret", "code")
+ if err != nil { t.Fatal(err) }
+ b, err := s.CreateAccount(ctx, "FriendB", "secret", "code")
+ if err != nil { t.Fatal(err) }
+ ca, err := s.CreateCharacter(ctx, Character{AccountID:a.ID, Name:"勇者甲", Sprite:100000})
+ if err != nil { t.Fatal(err) }
+ cb, err := s.CreateCharacter(ctx, Character{AccountID:b.ID, Name:"勇者乙", Sprite:100005})
+ if err != nil { t.Fatal(err) }
+ found, err := s.FindCharacterByName(ctx, "勇者乙")
+ if err != nil || found.ID != cb.ID { t.Fatalf("角色名称查询失败：%+v %v", found, err) }
+ if err := s.CreateFriendRequest(ctx, ca.ID, cb.ID); err != nil { t.Fatal(err) }
+ if err := s.CreateFriendRequest(ctx, ca.ID, cb.ID); !errors.Is(err, ErrExists) { t.Fatalf("重复申请应拒绝：%v", err) }
+ if err := s.CreateFriendRequest(ctx, cb.ID, ca.ID); !errors.Is(err, ErrExists) { t.Fatalf("反向重複申請也應拒絕：%v", err) }
+ if err := s.CreateFriendRequest(ctx, ca.ID, ca.ID); !errors.Is(err, ErrNotFound) { t.Fatalf("不應允許向自己交換名片：%v", err) }
+ incoming, err := s.IncomingFriendRequests(ctx, cb.ID)
+ if err != nil || len(incoming) != 1 || incoming[0].ID != ca.ID { t.Fatalf("收件申请错误：%+v %v", incoming, err) }
+ if friends, err := s.ListFriends(ctx, ca.ID); err != nil || len(friends) != 0 { t.Fatalf("接受前不应有名片：%+v %v", friends, err) }
+ if err := s.AcceptFriendRequest(ctx, cb.ID, ca.ID); err != nil { t.Fatal(err) }
+ if incoming, err = s.IncomingFriendRequests(ctx, cb.ID); err != nil || len(incoming) != 0 { t.Fatalf("接受后申请应消失：%+v %v", incoming, err) }
+ for _, id := range []int64{ca.ID, cb.ID} {
+  friends, err := s.ListFriends(ctx, id)
+  if err != nil || len(friends) != 1 { t.Fatalf("雙方都應取得名片，角色 %d：%+v %v", id, friends, err) }
+ }
+ if err := s.RemoveFriend(ctx, ca.ID, cb.ID); err != nil { t.Fatal(err) }
+ if friends, err := s.ListFriends(ctx, cb.ID); err != nil || len(friends) != 0 { t.Fatalf("刪除後雙方名片應消失：%+v %v", friends, err) }
+ if err := s.CreateFriendRequest(ctx, ca.ID, cb.ID); err != nil { t.Fatal(err) }
+ if err := s.RejectFriendRequest(ctx, cb.ID, ca.ID); err != nil { t.Fatal(err) }
+ if incoming, err := s.IncomingFriendRequests(ctx, cb.ID); err != nil || len(incoming) != 0 { t.Fatalf("拒絕後申請應消失：%+v %v", incoming, err) }
+}

@@ -1,6 +1,7 @@
 {
   "comment": "唯一的协议定义。字段类型：int、string、bool、T、T[]，类型名后加 ? 表示可省略。修改后在 h5/server 下运行 go run ./tools/protogen 重新生成。",
   "types": {
+    "FriendCardEntry": [["id", "int"], ["name", "string"], ["online", "bool"]],
     "CharSummary": [["id", "int"], ["name", "string"], ["sprite", "int"], ["face", "int"], ["level", "int"],
       ["hp", "int"], ["atk", "int"], ["def", "int"], ["agi", "int"], ["charm", "int"], ["dp", "int"],
       ["attrs", "int[]"], ["logins", "int"], ["hometown", "int"]],
@@ -56,6 +57,7 @@
   "c2s": {
     "SetFlags": [["flags", "int"]],
     "Family": [["text", "string"]],
+    "FriendCard": [["cmd", "string"], ["target", "int"]],
     "Action": [["x", "int"], ["y", "int"], ["action", "int"]],
     "Mind": [["icon", "int"]],
     "Trade": [["cmd", "string"], ["slot", "int"], ["amount", "int"]],
@@ -125,6 +127,8 @@
 
     "DuelResult": [["delta", "int"], ["dp", "int"]],
     "FamilyMsg": [["text", "string"]],
+    "FriendCardResult": [["cmd", "string"], ["ok", "bool"], ["message", "string"]],
+    "FriendCardList": [["friends", "FriendCardEntry[]"], ["incoming", "FriendCardEntry[]"]],
     "FamilyStatus": [["index", "int"], ["name", "string"], ["duty", "int"], ["channel", "int"], ["sprite", "int"]],
     "ObjFamily": [["id", "int"], ["family", "string"]],
     "ObjAction": [["id", "int"], ["action", "int"]],
