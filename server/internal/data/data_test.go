@@ -165,3 +165,26 @@ func TestEdenCasinoStaffText(t *testing.T) {
 		t.Fatalf("伊甸园员工名称/对话未正确载入：name=%v dialogue=%v", foundName, foundDialogue)
 	}
 }
+
+// 药水与加工材料不应因原始 upinums 为 1 而失去堆叠能力。
+func TestConsumablePotionsAndMaterialsAreStackable(t *testing.T) {
+	g := loadReal(t)
+	potions, materials := 0, 0
+	for _, d := range g.Items {
+		if d.Type == ItemOther && d.UseFunc != "" {
+			potions++
+			if d.MaxPile != 999 {
+				t.Errorf("药水 %d %s 的堆叠上限应为 999，得到 %d", d.ID, d.Name, d.MaxPile)
+			}
+		}
+		if d.CanMergeFrom || d.Type == ItemMetal || d.Type == ItemJewel {
+			materials++
+			if d.MaxPile != 999 {
+				t.Errorf("材料 %d %s 的堆叠上限应为 999，得到 %d", d.ID, d.Name, d.MaxPile)
+			}
+		}
+	}
+	if potions == 0 || materials == 0 {
+		t.Fatalf("原版资料未找到药水或材料：potions=%d materials=%d", potions, materials)
+	}
+}
