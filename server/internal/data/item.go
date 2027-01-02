@@ -81,6 +81,7 @@ type ItemDef struct {
 	Attrib      int              // 1..4 地水火风
 	AttribValue int
 	MagicID     int       // 装备着就能用的咒术（magic.txt 编号，-1 没有）
+	MagicIDs    []int     // 自定义多魔法装备；非空时优先于 MagicID
 	MagicMP     int       // 用这个咒术要的 MP（magicusemp）
 	Resist      [6][2]int // 毒、麻、眠、石、醉、乱抗性
 	VanishDrop  bool
