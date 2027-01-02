@@ -67,9 +67,13 @@ func TestProfessionSpecializationIndependentOfEraCap(t *testing.T) {
 		if mageFighter.MaxHP != mage.MaxHP || mageFighter.Def != mage.Def || mageFighter.MaxMP != mage.MaxMP {
 			t.Errorf("暗靈法師加成未進入實際戰鬥角色：HP=%d 防禦=%d MP=%d", mageFighter.MaxHP, mageFighter.Def, mageFighter.MaxMP)
 		}
-		// 再切回白狼：效果必須回到原值，不能把前一職業的加成疊上去。
+		// 模擬暗靈法師狀態下目前 HP/MP 已達職業上限，再切回白狼時必須同步收斂至新上限。
+		e.char.HP, e.char.MP = mage.MaxHP, mage.MaxMP
 		w.eraJobClick(e, nil, 1)
 		wolfAgain := w.stats(e)
+		if e.char.HP > wolfAgain.MaxHP || e.char.MP > wolfAgain.MaxMP {
+			t.Errorf("切換職業後目前 HP/MP 不可超過新上限：目前=%d/%d 上限=%d/%d", e.char.HP, e.char.MP, wolfAgain.MaxHP, wolfAgain.MaxMP)
+		}
 		if wolfAgain.Atk != wolf.Atk || wolfAgain.Critical != wolf.Critical {
 			t.Errorf("切回白狼後加成不應累加：首次攻/會心=%d/%d，再次=%d/%d", wolf.Atk, wolf.Critical, wolfAgain.Atk, wolfAgain.Critical)
 		}
