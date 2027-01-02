@@ -122,6 +122,17 @@ type session struct {
 	done    chan struct{} // run 结束（已经 leaveWorld）时关闭；顶号的新连线等它
 }
 
+// SendFriendCardTo routes name-card notifications through the server-wide online session map,
+// so players on different lines receive the same updates.
+func (s *session) SendFriendCardTo(charID int64, msg *proto.FriendCardResult) bool {
+	s.srv.mu.Lock()
+	target := s.srv.online[charID]
+	s.srv.mu.Unlock()
+	if target == nil { return false }
+	target.Send(msg)
+	return true
+}
+
 // Account 是登录的账号名（世界按它判断是不是 GM，World.GMs）。
 func (s *session) Account() string { return s.account.Name }
 
