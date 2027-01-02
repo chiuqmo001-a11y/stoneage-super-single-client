@@ -527,6 +527,8 @@ func (s *session) handleWorld(m proto.Message) {
 		w.Duel(id)
 	case *proto.Family:
 		w.Family(id, m.Text)
+	case *proto.FriendCard:
+		w.FriendCard(id, m.Cmd, m.Target)
 	case *proto.SetFlags:
 		w.SetFlags(id, m.Flags)
 	case *proto.Party:
