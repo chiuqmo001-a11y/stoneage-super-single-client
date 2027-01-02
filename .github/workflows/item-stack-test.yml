@@ -33,3 +33,5 @@ jobs:
         run: go test ./internal/data -run "^TestConsumablePotionsAndMaterialsAreStackable$" -count=1 -timeout 60s
       - name: Test ground pickup stacking
         run: go test ./internal/world -run "^TestGroundPickupStacksPotionsAndMaterials$" -count=1 -timeout 120s
+
+# Re-run targeted item stacking checks after refining per-item cap assertions.
