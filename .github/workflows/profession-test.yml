@@ -34,4 +34,3 @@ jobs:
           cache-dependency-path: server/go.sum
       - name: Test profession selection, persistence, and battle bonuses
         run: go test ./internal/world -run "^(TestProfessionSpecializationIndependentOfEraCap|TestWin3EraJob)$" -count=1 -timeout 120s
- -count=1 -timeout 120s
