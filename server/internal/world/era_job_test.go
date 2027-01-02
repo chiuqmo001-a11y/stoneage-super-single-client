@@ -39,6 +39,10 @@ func TestProfessionSpecializationIndependentOfEraCap(t *testing.T) {
 		if want := base.Atk + base.Atk*8/100; wolf.Atk != want || wolf.Critical != base.Critical+5 {
 			t.Errorf("白狼勇士應攻擊 +8%%、會心 +5：得到攻=%d 會心=%d，基準=%d/%d", wolf.Atk, wolf.Critical, base.Atk, base.Critical)
 		}
+		wolfFighter := w.playerFighter(e, 0)
+		if wolfFighter.Atk != wolf.Atk || wolfFighter.Critical != wolf.Critical {
+			t.Errorf("白狼勇士加成未進入實際戰鬥角色：攻=%d 會心=%d", wolfFighter.Atk, wolfFighter.Critical)
+		}
 		wolfBattle := w.playerFighter(e, 0)
 		if wolfBattle.Atk != wolf.Atk || wolfBattle.Critical != wolf.Critical {
 			t.Errorf("白狼勇士加成未進入實際戰鬥：攻=%d 會心=%d", wolfBattle.Atk, wolfBattle.Critical)
@@ -48,6 +52,10 @@ func TestProfessionSpecializationIndependentOfEraCap(t *testing.T) {
 		hunter := w.stats(e)
 		if want := base.Quick + base.Quick*8/100; hunter.Quick != want || hunter.Avoid != base.Avoid+5 {
 			t.Errorf("追獵者應敏捷 +8%%、回避 +5：得到敏=%d 回避=%d，基準=%d/%d", hunter.Quick, hunter.Avoid, base.Quick, base.Avoid)
+		}
+		hunterFighter := w.playerFighter(e, 0)
+		if hunterFighter.Quick != hunter.Quick || hunterFighter.Avoid != hunter.Avoid {
+			t.Errorf("追獵者加成未進入實際戰鬥角色：敏捷=%d 回避=%d", hunterFighter.Quick, hunterFighter.Avoid)
 		}
 		hunterBattle := w.playerFighter(e, 0)
 		if hunterBattle.Quick != hunter.Quick || hunterBattle.Avoid != hunter.Avoid {
@@ -64,6 +72,10 @@ func TestProfessionSpecializationIndependentOfEraCap(t *testing.T) {
 		}
 		if want := min(1000, base.MaxMP+50); mage.MaxMP != want {
 			t.Errorf("暗靈法師應氣力 +50：得到 %d，應為 %d", mage.MaxMP, want)
+		}
+		mageFighter := w.playerFighter(e, 0)
+		if mageFighter.MaxHP != mage.MaxHP || mageFighter.Def != mage.Def || mageFighter.MaxMP != mage.MaxMP {
+			t.Errorf("暗靈法師加成未進入實際戰鬥角色：HP=%d 防禦=%d MP=%d", mageFighter.MaxHP, mageFighter.Def, mageFighter.MaxMP)
 		}
 		mageBattle := w.playerFighter(e, 0)
 		if mageBattle.MaxHP != mage.MaxHP || mageBattle.Def != mage.Def || mageBattle.MaxMP != mage.MaxMP {
