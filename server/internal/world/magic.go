@@ -32,23 +32,28 @@ func (w *World) magicMP(e *entity, m *data.Magic, mp int) int {
 }
 
 func (w *World) equipMagic(e *entity, slot int) (*data.Magic, int) {
-	if slot < 0 || slot >= data.EquipSlots || e.inv == nil || e.inv[slot] == nil {
-		return nil, 0
-	}
+	if slot < 0 || slot >= data.EquipSlots || e.inv == nil || e.inv[slot] == nil { return nil, 0 }
 	it := e.inv[slot]
 	def := w.game.Items[it.ID]
-	if def == nil || w.game.Battle == nil {
-		return nil, 0
-	}
+	if def == nil || w.game.Battle == nil { return nil, 0 }
 	id, mp := def.MagicID, def.MagicMP
-	if it.Magic != nil { // 镶上去的宝石带的咒术
-		id, mp = it.Magic[0], it.Magic[1]
-	}
+	if it.Magic != nil { id, mp = it.Magic[0], it.Magic[1] }
 	m := w.game.Battle.Magics[id]
-	if id < 0 || m == nil {
-		return nil, 0
-	}
+	if id < 0 || m == nil { return nil, 0 }
 	return m, w.magicMP(e, m, mp)
+}
+
+// equipMagicID returns the explicitly selected spell from a multi-spell item.
+func (w *World) equipMagicID(e *entity, slot, id int) (*data.Magic, int) {
+	if slot < 0 || slot >= data.EquipSlots || e.inv == nil || e.inv[slot] == nil || w.game.Battle == nil { return nil, 0 }
+	def := w.game.Items[e.inv[slot].ID]
+	if def == nil { return nil, 0 }
+	allowed := false
+	for _, candidate := range def.MagicIDs { if candidate == id { allowed = true; break } }
+	if !allowed { return nil, 0 }
+	m := w.game.Battle.Magics[id]
+	if m == nil { return nil, 0 }
+	return m, 0 // Custom ring spells are always free.
 }
 
 // magicTargetValid 是 MAGIC_isTargetValid（_ATTACK_MAGIC）：0..19 单人都行；20 / 21 一边要"点哪边就是哪边"或"整排"的咒术，
