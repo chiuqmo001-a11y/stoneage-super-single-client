@@ -55,11 +55,7 @@ func (w *World) eraHubRows(p *entity) []psShopRow {
 		fusion.info += fmt.Sprintf("\n要推进到 %s 才能融合。", eraShortLabel(Era50))
 	}
 	job := psShopRow{name: "职业专精", act: psActEnter,
-		info: strings.Join([]string{"版本 7.0。三选一：白狼勇士 / 追猎者 / 暗灵法师", "免费，随时可以改，属性立刻生效", "现在：" + jobSpecLabel(w.getJobSpec(p))}, "\n")}
-	if era < Era70 {
-		job.sealed, job.state = true, psStateVer
-		job.info += fmt.Sprintf("\n要推进到 %s 才能选。", eraShortLabel(Era70))
-	}
+		info: strings.Join([]string{"獨立開放：三選一，白狼勇士 / 追獵者 / 暗靈法師", "免費，隨時可以改，屬性立刻生效", "不影響 5.0 以上版本內容", "現在：" + jobSpecLabel(w.getJobSpec(p))}, "\n")}
 	return []psShopRow{row1, fusion, job}
 }
 
@@ -80,10 +76,6 @@ func (w *World) eraHubClick(p, n *entity, idx int) {
 	case 2:
 		w.openEraFusion(p, n)
 	case 3:
-		if w.getEra(p) < Era70 {
-			w.sysMsg(p, "【7.0 职业专精】尚未解锁！请先推进至 7.0《石头就业所》！", colorRed)
-			return
-		}
 		w.openEraJob(p, n)
 	}
 }
@@ -272,10 +264,6 @@ func (w *World) openEraJob(p, n *entity) {
 // eraJobClick 职业清单点了第 idx 行。
 func (w *World) eraJobClick(p, n *entity, idx int) {
 	if idx < 1 || idx > len(eraJobs) {
-		return
-	}
-	if w.getEra(p) < Era70 {
-		w.sysMsg(p, "【7.0 职业专精】尚未解锁！请先推进至 7.0《石头就业所》！", colorRed)
 		return
 	}
 	key := eraJobs[idx-1].key
