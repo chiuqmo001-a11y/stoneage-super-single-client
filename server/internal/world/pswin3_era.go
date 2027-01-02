@@ -247,7 +247,7 @@ var eraJobs = []struct{ key, name, effect string }{
 	{"mage", "暗灵法师", "血防 +8%，气 +50"},
 }
 
-// openEraJob 7.0 职业专精：三选一（免费、随时可改、不用确认），使用中的灰掉。
+// openEraJob 职业专精：三选一（免费、随时可改、不用确认），使用中的灰掉。
 func (w *World) openEraJob(p, n *entity) {
 	cur := w.getJobSpec(p)
 	rows := make([]psShopRow, 0, len(eraJobs))
@@ -258,7 +258,7 @@ func (w *World) openEraJob(p, n *entity) {
 		}
 		rows = append(rows, r)
 	}
-	w.psPlainSend(p, n, psSeqEraJob, "7.0 职业专精", "三选一，免费，随时可以改。\n选一个职业，属性立刻生效。", rows, nil)
+	w.psPlainSend(p, n, psSeqEraJob, "职业专精", "三选一，免费，随时可以改。\n选一个职业，属性立刻生效。", rows, nil)
 }
 
 // eraJobClick 职业清单点了第 idx 行。
@@ -270,5 +270,5 @@ func (w *World) eraJobClick(p, n *entity, idx int) {
 	w.setJobSpec(p, key)
 	w.sendStatus(p)
 	w.saveProgress(p)
-	w.sysMsg(p, fmt.Sprintf("【7.0 职业专精】已切换为【%s】，属性即刻生效！", jobSpecLabel(key)), colorYellow)
+	w.sysMsg(p, fmt.Sprintf("【职业专精】已切换为【%s】，属性即刻生效！", jobSpecLabel(key)), colorYellow)
 }
