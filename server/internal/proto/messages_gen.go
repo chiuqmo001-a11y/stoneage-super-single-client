@@ -1312,6 +1312,8 @@ func DecodeClient(data []byte) (Message, error) {
 		m = &SetFlags{}
 	case "Family":
 		m = &Family{}
+	case "FriendCard":
+		m = &FriendCard{}
 	case "Action":
 		m = &Action{}
 	case "Mind":
