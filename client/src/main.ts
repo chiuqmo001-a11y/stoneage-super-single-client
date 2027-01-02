@@ -1192,7 +1192,7 @@ class FieldScreen implements Screen {
     // 地上的东西与人物：滑鼠停着时显示名字/家族/转生/等级，人物按官方转生次数着色；别的玩家不显示耐久力与气（原版 mouse.cpp）。
     // 滑鼠停在窗口（含窗口的空白处）或对话框上时，不显示窗口后面的人
     const hov = !modal && !ui.overUi() ? f.actorAt(mouse.x, mouse.y) : null;
-    this.menus.setFriendTarget(hov?.kind === "player" && hov !== f.self ? hov.id : -1);
+    if (!this.menus.friendCard.open) this.menus.setFriendTarget(hov?.kind === "player" && hov !== f.self ? hov.id : -1);
     if (hov && (hov.kind === "item" || hov.kind === "gold")) ui.bottomLine = hov.name;
     else if (hov && hov.kind === "pet") ui.bottomLine = `${hov.name}  Lv：${hov.level}`;
     else if (hov && hov.kind === "npc" && hov.name) {
@@ -1293,6 +1293,7 @@ class FieldScreen implements Screen {
       ui.box(4, 550, 680, 574, "rgba(0,0,0,0.55)", true);
       // 频道：附近 → 队伍（组队时，CHAT_MODE）→ 家族（有家族时，TalkMode 3 的 /FM）→ 世界
       const inFamily = (familyStatus?.index ?? 0) > 0;
+      if (ui.textButton(704, 554, "[名片]", FONT.YELLOW, "friend-card-open")) this.menus.openFriendCard();
       if (ui.textButton(8, 554, { near: "[附近]", party: "[队伍]", family: "[家族]", world: "[世界]", allserv: "[星球]" }[this.channel], FONT.YELLOW, "chan")) this.cycleChannel();
       if (this.channel === "party" && !partyActive() || this.channel === "family" && !inFamily
         || HIDE_POST25_UI && (this.channel === "world" || this.channel === "allserv")) this.channel = "near";
