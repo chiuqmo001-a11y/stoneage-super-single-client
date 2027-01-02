@@ -92,3 +92,48 @@ func TestProfessionSpecializationIndependentOfEraCap(t *testing.T) {
 		}
 	})
 }
+
+// TestProfessionSpecializationIsolatedPerCharacter verifies that two characters
+// keep independent profession keys and can reload them in alternating order.
+func TestProfessionSpecializationIsolatedPerCharacter(t *testing.T) {
+	w, id, _ := expPotWorld(t, "job-isolation", 50)
+	w.PrivateServer = true
+	w.Do(func() {
+		first := w.players[id]
+		if first == nil || first.char == nil {
+			t.Fatal("測試角色不存在")
+		}
+
+		// Create a second test character with a distinct character ID while
+		// reusing the same test world/database.
+		second := *first
+		secondChar := *first.char
+		secondChar.ID = first.char.ID + 1000000
+		second.char = &secondChar
+		second.jobSpec, second.jobLoaded = "", false
+
+		w.setJobSpec(first, "wolf")
+		w.setJobSpec(&second, "mage")
+
+		// Clear both in-memory caches and reload in alternating order.
+		first.jobSpec, first.jobLoaded = "", false
+		second.jobSpec, second.jobLoaded = "", false
+		if got := w.getJobSpec(first); got != "wolf" {
+			t.Errorf("第一個角色應還原 wolf，得到 %q", got)
+		}
+		if got := w.getJobSpec(&second); got != "mage" {
+			t.Errorf("第二個角色應還原 mage，得到 %q", got)
+		}
+
+		// Reload the first again after reading the second to detect shared-key
+		// or shared-cache contamination.
+		first.jobSpec, first.jobLoaded = "", false
+		if got := w.getJobSpec(first); got != "wolf" {
+			t.Errorf("讀取第二個角色後，第一個角色仍應是 wolf，得到 %q", got)
+		}
+		second.jobSpec, second.jobLoaded = "", false
+		if got := w.getJobSpec(&second); got != "mage" {
+			t.Errorf("重新讀取後第二個角色仍應是 mage，得到 %q", got)
+		}
+	})
+}
