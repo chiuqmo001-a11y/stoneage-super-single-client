@@ -54,7 +54,7 @@ func TestLockedRowsStayOnShelf(t *testing.T) {
 
 	var specs []lockSpec
 	specs = append(specs,
-		lockSpec{"版本纪元导师", "PSHub", psSeqEraMain, func(w *World, p, n *entity) { w.openEraHub(p, n) }, []int{0, Era50, 0}, eras, map[int]string{2: "deal"}},
+		lockSpec{"版本纪元导师", "PSHub", psSeqEraMain, func(w *World, p, n *entity) { w.openEraHub(p, n) }, []int{0, Era50, 0}, eras, nil},
 		lockSpec{"高级点券商城（分页：骑宠、暴龙、年兽之蛋、四圣兽与魔兽之蛋、觉醒）", "PSExchange", psSeqExMain, func(w *World, p, n *entity) { w.openTableAExchangeMain(p, n) }, func() []int {
 			var m []int
 			for _, it := range tableAUtilityPets {
