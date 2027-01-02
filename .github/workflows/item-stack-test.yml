@@ -1,0 +1,35 @@
+name: Item stacking test
+
+on:
+  push:
+    branches: [mobile-web-dev]
+    paths:
+      - "server/internal/data/item.go"
+      - "server/internal/data/data_test.go"
+      - "server/internal/world/ground.go"
+      - "server/internal/world/ground_test.go"
+      - ".github/workflows/item-stack-test.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  item-stacking:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    defaults:
+      run:
+        working-directory: server
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Set up Go
+        uses: actions/setup-go@v5
+        with:
+          go-version-file: server/go.mod
+          cache-dependency-path: server/go.sum
+      - name: Test potion and material stack limits
+        run: go test ./internal/data -run "^TestConsumablePotionsAndMaterialsAreStackable$" -count=1 -timeout 60s
+      - name: Test ground pickup stacking
+        run: go test ./internal/world -run "^TestGroundPickupStacksPotionsAndMaterials$" -count=1 -timeout 120s
