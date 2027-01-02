@@ -43,7 +43,7 @@ export class FriendCardWindow {
 
     ui.text(x + 18, y + 112, "待處理的交換申請", FONT.YELLOW);
     if (!this.incoming.length) ui.text(x + 28, y + 140, "目前沒有申請", FONT.GRAY);
-    this.incoming.slice(0, 5).forEach((p, i) => {
+    this.incoming.slice(0, 3).forEach((p, i) => {
       const yy = y + 140 + i * 28;
       ui.text(x + 28, yy, p.name, FONT.WHITE);
       ui.text(x + 238, yy, p.online ? "在線" : "離線", p.online ? FONT.GREEN : FONT.GRAY);
@@ -51,10 +51,13 @@ export class FriendCardWindow {
       if (ui.textButton(x + 350, yy, "[拒絕]", FONT.RED, `friend-reject-${p.id}`)) this.host.send("reject", p.id);
     });
 
+    if (this.incoming.length > 3) ui.text(x + 18, y + 226, `另有 ${this.incoming.length - 3} 筆申請未顯示`, FONT.GRAY);
+
     const fy = y + 292;
     ui.text(x + 18, fy, "我的名片", FONT.YELLOW);
     if (!this.friends.length) ui.text(x + 28, fy + 28, "尚未交換名片", FONT.GRAY);
-    this.friends.slice(0, 4).forEach((p, i) => {
+    if (this.friends.length > 3) ui.text(x + 18, y + h - 34, `另有 ${this.friends.length - 3} 位好友未顯示`, FONT.GRAY);
+    this.friends.slice(0, 3).forEach((p, i) => {
       const yy = fy + 28 + i * 24;
       ui.text(x + 28, yy, p.name, FONT.WHITE);
       ui.text(x + 238, yy, p.online ? "在線" : "離線", p.online ? FONT.GREEN : FONT.GRAY);
