@@ -127,6 +127,10 @@ type Store interface {
 	SaveProgressesAndKV(ctx context.Context, kvs map[string]string, chars ...Character) error
 	// SaveMultiProgress 在同一 SQLite 事务内原子提交多个角色的进度（用于双人交易与摆摊结算）。
 	SaveMultiProgress(ctx context.Context, chars ...Character) error
+	// Offline training persists an immutable start snapshot and commits rewards exactly once.
+	StartOfflineTraining(ctx context.Context, training OfflineTraining) error
+	GetOfflineTraining(ctx context.Context, charID int64) (OfflineTraining, error)
+	SettleOfflineTraining(ctx context.Context, char Character, sessionID string, settledAt int64) error
 	BackupTo(ctx context.Context, dst string) error
 	Close() error
 }
@@ -266,6 +270,7 @@ var migrations = []string{
 	`ALTER TABLE characters ADD COLUMN luck_time INTEGER NOT NULL DEFAULT 0`,
 	`ALTER TABLE accounts ADD COLUMN secret BLOB NOT NULL DEFAULT X''`,
 	`ALTER TABLE characters ADD COLUMN trans_eq INTEGER NOT NULL DEFAULT 0`,
+	`CREATE TABLE IF NOT EXISTS offline_training (char_id INTEGER PRIMARY KEY REFERENCES characters(id) ON DELETE CASCADE, session_id TEXT NOT NULL, started_at INTEGER NOT NULL, snapshot TEXT NOT NULL, status TEXT NOT NULL, settled_at INTEGER NOT NULL DEFAULT 0)`,
 }
 
 // OpenSQLite 打开（必要时创建）数据库文件。
