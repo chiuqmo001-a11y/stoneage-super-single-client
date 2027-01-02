@@ -268,6 +268,14 @@ func (w *World) eraJobClick(p, n *entity, idx int) {
 	}
 	key := eraJobs[idx-1].key
 	w.setJobSpec(p, key)
+	// 職業可能改變最大 HP / MP；切換後即時重新計算上限，避免目前值高於新上限。
+	st := w.stats(p)
+	if p.char.HP > st.MaxHP {
+		p.char.HP = st.MaxHP
+	}
+	if p.char.MP > st.MaxMP {
+		p.char.MP = st.MaxMP
+	}
 	w.sendStatus(p)
 	w.saveProgress(p)
 	w.sysMsg(p, fmt.Sprintf("【职业专精】已切换为【%s】，属性即刻生效！", jobSpecLabel(key)), colorYellow)
