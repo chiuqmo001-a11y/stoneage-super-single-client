@@ -155,6 +155,23 @@ CREATE TABLE IF NOT EXISTS dengon (
 	text TEXT NOT NULL,
 	PRIMARY KEY (board, id)
 );
+-- 名片交换独立于旧存档 AddressBook 栏位。
+CREATE TABLE IF NOT EXISTS friend_requests (
+	from_char INTEGER NOT NULL REFERENCES characters(id) ON DELETE CASCADE,
+	to_char INTEGER NOT NULL REFERENCES characters(id) ON DELETE CASCADE,
+	created_at INTEGER NOT NULL,
+	PRIMARY KEY (from_char, to_char),
+	CHECK (from_char <> to_char)
+);
+CREATE INDEX IF NOT EXISTS friend_requests_to ON friend_requests(to_char, created_at);
+CREATE TABLE IF NOT EXISTS friends (
+	char_low INTEGER NOT NULL REFERENCES characters(id) ON DELETE CASCADE,
+	char_high INTEGER NOT NULL REFERENCES characters(id) ON DELETE CASCADE,
+	created_at INTEGER NOT NULL,
+	PRIMARY KEY (char_low, char_high),
+	CHECK (char_low < char_high)
+);
+CREATE INDEX IF NOT EXISTS friends_high ON friends(char_high, char_low);
 `
 
 // 增量加列：旧库缺列时补上（已存在则忽略报错）
