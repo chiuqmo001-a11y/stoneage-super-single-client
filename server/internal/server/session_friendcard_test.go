@@ -12,7 +12,7 @@ func TestSendFriendCardToUsesServerWideOnlineMap(t *testing.T) {
 	sender := &session{srv: srv}
 
 	if !sender.SendFriendCardTo(42, &proto.FriendCardResult{
-		Cmd: "incoming", Ok: true, Message: "有人向你提出交換名片",
+		Cmd: "incoming", OK: true, Message: "有人向你提出交換名片",
 	}) {
 		t.Fatal("online character should receive the notification")
 	}
@@ -28,7 +28,7 @@ func TestSendFriendCardToUsesServerWideOnlineMap(t *testing.T) {
 
 func TestSendFriendCardToReturnsFalseWhenOffline(t *testing.T) {
 	sender := &session{srv: &Server{online: map[int64]*session{}}}
-	if sender.SendFriendCardTo(42, &proto.FriendCardResult{Cmd: "updated", Ok: true}) {
+	if sender.SendFriendCardTo(42, &proto.FriendCardResult{Cmd: "updated", OK: true}) {
 		t.Fatal("offline character must not be reported as notified")
 	}
 }
