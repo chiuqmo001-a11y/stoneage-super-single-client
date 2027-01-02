@@ -24,4 +24,4 @@ jobs:
           go-version-file: server/go.mod
           cache-dependency-path: server/go.sum
       - name: Test friend-card exchange persistence
-        run: go test ./internal/store -run '^TestFriendCardExchange$' -count=1
+        run: go test -race ./internal/store -count=1
