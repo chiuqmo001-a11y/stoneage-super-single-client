@@ -46,6 +46,7 @@ CREATE TABLE IF NOT EXISTS friends (
  PRIMARY KEY(char_low,char_high), CHECK(char_low < char_high)
 );
 CREATE INDEX IF NOT EXISTS friends_high ON friends(char_high,char_low);
+CREATE TABLE IF NOT EXISTS offline_training (char_id BIGINT PRIMARY KEY REFERENCES characters(id) ON DELETE CASCADE, session_id TEXT NOT NULL, started_at BIGINT NOT NULL, snapshot TEXT NOT NULL, status TEXT NOT NULL, settled_at BIGINT NOT NULL DEFAULT 0);
 `;
 
 type postgresStore struct { db *pgDB }
