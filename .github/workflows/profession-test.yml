@@ -8,6 +8,8 @@ on:
       - "server/internal/world/fight.go"
       - "server/internal/world/pswin3_era.go"
       - "server/internal/world/era_job_test.go"
+      - "server/internal/world/pswin3_reg.go"
+      - "server/internal/world/pswin3_test.go"
       - "server/internal/world/eraveil_test.go"
       - ".github/workflows/profession-test.yml"
   workflow_dispatch:
@@ -31,4 +33,5 @@ jobs:
           go-version-file: server/go.mod
           cache-dependency-path: server/go.sum
       - name: Test profession selection, persistence, and battle bonuses
-        run: go test ./internal/world -run '^TestProfessionSpecializationIndependentOfEraCap$' -count=1 -timeout 120s
+        run: go test ./internal/world -run '^(TestProfessionSpecializationIndependentOfEraCap|TestWin3EraJob)
+ -count=1 -timeout 120s
