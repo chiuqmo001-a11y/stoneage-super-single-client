@@ -251,7 +251,7 @@ export class Menus {
 
   // 原版：打开状态（Ctrl+S）、宠物（Ctrl+P）、系统（Esc）窗口时 MenuToggleFlag &= JOY_CTRL_I | JOY_CTRL_M，
   // 只留下道具窗口，其他窗口和战斗结果窗口（BattleResultWndFlag）都关掉，所以这三个窗口互斥
-  private closeOthers() { this.statusOpen = false; this.systemOpen = false; this.petWnd.close(); this.result = null; album.open = false; this.quests.open = false; }
+  private closeOthers() { this.statusOpen = false; this.systemOpen = false; this.petWnd.close(); this.result = null; album.open = false; this.quests.open = false; this.friendCard.close(); }
   /** 画面上方的"任务查询"钮：任务窗口，和状态 / 宠物 / 系统窗口一样互斥 */
   toggleQuests() { const open = !this.quests.open; if (open) this.closeOthers(); this.quests.toggle(); }
   // 相簿（Ctrl+A / 画面上方的钮）：打开时关掉道具以外的窗口（MenuToggleFlag &= JOY_CTRL_I | JOY_CTRL_M）
@@ -301,7 +301,7 @@ export class Menus {
 
   /** 家族功能钮（FIELD_FUNC_CHANNEL）：还没加入家族时"请先加入家族。"，否则开关家族选单 */
   openFamily() { this.family.toggle(); }
-  openFriendCard() { this.closeOthers(); this.friendCard.toggle(); }
+  openFriendCard() { this.closeOthers(); this.family.close(); this.trade.close(); this.friendCard.toggle(); }
   setFriendTarget(id: number) { this.friendCard.target = id; }
   onFriendCardList(friends: import("./proto.gen.ts").FriendCardEntry[], incoming: import("./proto.gen.ts").FriendCardEntry[]) { this.friendCard.setList(friends, incoming); }
 
