@@ -21,7 +21,7 @@ import (
 //   2. 宠物图鉴收集（2.5起）：捕捉/获得任意宠物自动点亮，按种数温和永久反哺人物与战宠血/攻/防/敏（最高 +15%）。
 //   3. 版本渐进式装备精炼：2.5最高+3、3.0最高+5、4.0最高+7、5.0最高+8、6.0最高+9、7.0+最高+10（词条洗练已取消）。
 //   4. 5.0 宠物融合（Fusion）：主宠+副宠基因融合，培育高潜力二代宠并遗传副宠招牌技能。
-//   5. 7.0 三大职业专精徽章（白狼勇士/追猎者/暗灵法师）。
+//   5. 三大职业专精（白狼勇士/追猎者/暗灵法师），独立于版本纪元开放。
 //   6. 8.0 通关专属特典：仅额外开放青龙/白虎/朱雀/玄武四圣兽专属骑乘证（绝不做全宠骑乘）。
 //   （8.0 通用打书已取消：宠物限定技改由宠物培育大师用宠物精华学。）
 
@@ -33,7 +33,7 @@ const (
 	Era40      = 3 // 3.0-4.0 合并纪元：伊甸新大陆 + 九大家族
 	Era50      = 4 // 5.0 宠物进化史（开放宠物融合）
 	Era60      = 5 // 6.0 海贼王的遗迹
-	Era70      = 6 // 7.0 石头就业所（开放职业专精 + 精炼+10）
+	Era70      = 6 // 7.0 石头就业所（精炼+10；职业专精已独立开放）
 	Era80      = 7 // 8.0 失落的世界
 	EraCleared = 8 // 8.0 通关特典（额外开放青龙/白虎/朱雀/玄武四圣兽骑乘）
 
@@ -484,14 +484,10 @@ func (w *World) handlePokedexCmd(e *entity) {
 func (w *World) handleEraCmd(e *entity) {
 	era := w.getEra(e)
 	def := getEraDef(era)
-	if eraBeyondCap(nextEra(era)) { // 已经是开放的最高版本：只报当前，不提后面的
-		w.sysMsg(e, fmt.Sprintf("【版本纪元】当前：%s｜%s", eraShortLabel(era), def.Summary), colorYellow)
+	jobTxt := jobSpecLabel(w.getJobSpec(e))
+	if eraBeyondCap(nextEra(era)) { // 已经是开放的最高版本：只报当前开放内容与已选职业
+		w.sysMsg(e, fmt.Sprintf("【版本纪元】当前：%s｜%s｜職業：%s", eraShortLabel(era), def.Summary, jobTxt), colorYellow)
 		return
-	}
-	job := w.getJobSpec(e)
-	jobTxt := "未选(7.0解锁)"
-	if era >= Era70 {
-		jobTxt = jobSpecLabel(job)
 	}
 	if era >= EraCleared {
 		w.sysMsg(e, fmt.Sprintf("【版本纪元】当前：%s（已全版本通关！）｜精炼上限+%d｜试炼塔开放至30层｜职业：%s｜四圣兽专属骑乘已解锁！",
@@ -511,7 +507,7 @@ func (w *World) handleEraCmd(e *entity) {
 		eraShortLabel(era), def.Summary, def.NeedTrans, def.NeedLv, def.BossName, def.BossLv), colorYellow)
 }
 
-// ---------------- 7.0 三大职业专精徽章 ----------------
+// ---------------- 三大职业專精（獨立於版本紀元） ----------------
 
 func (w *World) getJobSpec(e *entity) string {
 	if !w.PrivateServer || e == nil || e.isClone {
