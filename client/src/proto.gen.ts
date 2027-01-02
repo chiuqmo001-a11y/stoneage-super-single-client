@@ -25,6 +25,7 @@ export interface CloneSlot { slot: number; name: string; level: number; role: st
 
 export interface C2SSetFlags { t: "SetFlags"; flags: number; }
 export interface C2SFamily { t: "Family"; text: string; }
+export interface C2SFriendCard { t: "FriendCard"; cmd: string; target: number; }
 export interface C2SAction { t: "Action"; x: number; y: number; action: number; }
 export interface C2SMind { t: "Mind"; icon: number; }
 export interface C2STrade { t: "Trade"; cmd: string; slot: number; amount: number; }
@@ -76,7 +77,7 @@ export interface C2SPing { t: "Ping"; seq: number; }
 export interface C2SGmCommand { t: "GmCommand"; text: string; }
 export interface C2SQuestReq { t: "QuestReq"; }
 export interface C2SLogout { t: "Logout"; }
-export type C2S = C2SSetFlags | C2SFamily | C2SAction | C2SMind | C2STrade | C2SParty | C2SPartyKick | C2SVendor | C2SBattleHelp | C2SJoinBattle | C2SDuel | C2SRegister | C2SResetPassword | C2SAccountInfoReq | C2SChangePassword | C2SChangeSecret | C2SLogin | C2SSelectLine | C2SCharList | C2SCharCreate | C2SCharDelete | C2SCharEnter | C2SMapReq | C2SNpcListReq | C2SMove | C2STurn | C2STalk | C2SChat | C2SReturnHome | C2SBattleCommand | C2SBattlePetCommand | C2SBattleSquadCmd | C2SBattleSquadPetCmd | C2SBattleSquadMode | C2SPetState | C2SPetRename | C2SCloneConfig | C2SPetDrop | C2SPetRide | C2SItemMove | C2SPetItemEquip | C2SPetSkillUse | C2SItemUse | C2SMagicUse | C2SItemDrop | C2SGoldDrop | C2SPickUp | C2SStatUp | C2SNpcWindowReply | C2SPing | C2SGmCommand | C2SQuestReq | C2SLogout;
+export type C2S = C2SSetFlags | C2SFamily | C2SFriendCard | C2SAction | C2SMind | C2STrade | C2SParty | C2SPartyKick | C2SVendor | C2SBattleHelp | C2SJoinBattle | C2SDuel | C2SRegister | C2SResetPassword | C2SAccountInfoReq | C2SChangePassword | C2SChangeSecret | C2SLogin | C2SSelectLine | C2SCharList | C2SCharCreate | C2SCharDelete | C2SCharEnter | C2SMapReq | C2SNpcListReq | C2SMove | C2STurn | C2STalk | C2SChat | C2SReturnHome | C2SBattleCommand | C2SBattlePetCommand | C2SBattleSquadCmd | C2SBattleSquadPetCmd | C2SBattleSquadMode | C2SPetState | C2SPetRename | C2SCloneConfig | C2SPetDrop | C2SPetRide | C2SItemMove | C2SPetItemEquip | C2SPetSkillUse | C2SItemUse | C2SMagicUse | C2SItemDrop | C2SGoldDrop | C2SPickUp | C2SStatUp | C2SNpcWindowReply | C2SPing | C2SGmCommand | C2SQuestReq | C2SLogout;
 export type C2SType = C2S["t"];
 
 export interface S2CFlags { t: "Flags"; flags: number; }
@@ -88,6 +89,9 @@ export interface S2CPetDex { t: "PetDex"; era: number; got: number; pct: number;
 export interface S2CStayEncount { t: "StayEncount"; on: boolean; }
 export interface S2CDuelResult { t: "DuelResult"; delta: number; dp: number; }
 export interface S2CFamilyMsg { t: "FamilyMsg"; text: string; }
+export interface FriendCardEntry { id: number; name: string; online: boolean; }
+export interface S2CFriendCardResult { t: "FriendCardResult"; cmd: string; ok: boolean; message: string; }
+export interface S2CFriendCardList { t: "FriendCardList"; friends: FriendCardEntry[]; incoming: FriendCardEntry[]; }
 export interface S2CFamilyStatus { t: "FamilyStatus"; index: number; name: string; duty: number; channel: number; sprite: number; }
 export interface S2CObjFamily { t: "ObjFamily"; id: number; family: string; }
 export interface S2CObjAction { t: "ObjAction"; id: number; action: number; }
@@ -142,11 +146,12 @@ export interface S2CPets { t: "Pets"; battle: number; ride: number; pets: PetInf
 export interface S2CPetPool { t: "PetPool"; rows: string[]; }
 export interface S2CCloneRoster { t: "CloneRoster"; mode: string; focus: boolean; mirror: boolean; plain: boolean; slots: CloneSlot[]; weapons: CloneItemOpt[]; armors: CloneItemOpt[]; decos: CloneItemOpt[]; pets: ClonePetOpt[]; rides: ClonePetOpt[]; profiles: CloneProfileOpt[]; }
 export interface S2CInventory { t: "Inventory"; gold: number; items: InvItem[]; }
-export type S2C = S2CFlags | S2CQuestLog | S2CStatusSync | S2CEraSync | S2CPokedexSync | S2CPetDex | S2CStayEncount | S2CDuelResult | S2CFamilyMsg | S2CFamilyStatus | S2CObjFamily | S2CObjAction | S2CObjMind | S2CTradeOpen | S2CTradeItem | S2CTradeGold | S2CTradePet | S2CTradeState | S2CTradeClose | S2CPartyResult | S2CPartyMember | S2CObjMark | S2CVendorSetup | S2CVendorList | S2CVendorClose | S2CVendorDetail | S2CSound | S2CHelpFlag | S2CBattleJoin | S2CHello | S2CPetSkillResult | S2CError | S2CAuthResult | S2CAccountInfo | S2CAccountResult | S2CServerList | S2CLineSelected | S2CCharListResult | S2CCharCreateResult | S2CSelf | S2CStatus | S2CEnterFloor | S2CMapData | S2CNpcList | S2CPosCorrect | S2CObjAppear | S2CObjDisappear | S2CObjMove | S2CObjTurn | S2CObjSprite | S2CNpcTalk | S2CNpcWindow | S2CShopWindow | S2CChatMsg | S2CPong | S2CBattleStart | S2CBattleTurn | S2CBattleSquad | S2CBattleEnd | S2CPets | S2CPetPool | S2CCloneRoster | S2CInventory;
+export type S2C = S2CFlags | S2CQuestLog | S2CStatusSync | S2CEraSync | S2CPokedexSync | S2CPetDex | S2CStayEncount | S2CDuelResult | S2CFamilyMsg | S2CFriendCardResult | S2CFriendCardList | S2CFamilyStatus | S2CObjFamily | S2CObjAction | S2CObjMind | S2CTradeOpen | S2CTradeItem | S2CTradeGold | S2CTradePet | S2CTradeState | S2CTradeClose | S2CPartyResult | S2CPartyMember | S2CObjMark | S2CVendorSetup | S2CVendorList | S2CVendorClose | S2CVendorDetail | S2CSound | S2CHelpFlag | S2CBattleJoin | S2CHello | S2CPetSkillResult | S2CError | S2CAuthResult | S2CAccountInfo | S2CAccountResult | S2CServerList | S2CLineSelected | S2CCharListResult | S2CCharCreateResult | S2CSelf | S2CStatus | S2CEnterFloor | S2CMapData | S2CNpcList | S2CPosCorrect | S2CObjAppear | S2CObjDisappear | S2CObjMove | S2CObjTurn | S2CObjSprite | S2CNpcTalk | S2CNpcWindow | S2CShopWindow | S2CChatMsg | S2CPong | S2CBattleStart | S2CBattleTurn | S2CBattleSquad | S2CBattleEnd | S2CPets | S2CPetPool | S2CCloneRoster | S2CInventory;
 export type S2CType = S2C["t"];
 
 // 栏位的预设值表（fillDefaults 用）：i 数字、s 字串、b 布林、a 阵列、T:型别、A:型别阵列
 const SCHEMA: Record<string, [string, string][]> = {
+  FriendCardEntry: [["id","i"],["name","s"],["online","b"]],
   CharSummary: [["id","i"],["name","s"],["sprite","i"],["face","i"],["level","i"],["hp","i"],["atk","i"],["def","i"],["agi","i"],["charm","i"],["dp","i"],["attrs","a"],["logins","i"],["hometown","i"]],
   LineInfo: [["id","i"],["name","s"],["online","i"]],
   ServerGroup: [["name","s"],["lines","A:LineInfo"]],
@@ -169,6 +174,8 @@ const SCHEMA: Record<string, [string, string][]> = {
   ClonePetOpt: [["ref","s"],["name","s"],["level","i"],["trans","i"],["where","s"],["info","s"]],
   CloneProfileOpt: [["slot","i"],["saved","b"],["mode","s"],["count","i"],["summary","s"]],
   CloneSlot: [["slot","i"],["name","s"],["level","i"],["role","s"],["stat","s"],["elem","s"],["weapon","i"],["armor","i"],["deco1","i"],["deco2","i"],["weaponName","s"],["armorName","s"],["deco1Name","s"],["deco2Name","s"],["pet","s"],["petName","s"],["spare","s"],["spareName","s"],["ride","s"],["rideName","s"],["vital","i"],["str","i"],["tgh","i"],["dex","i"],["atk","i"],["def","i"],["quick","i"],["hp","i"],["maxHp","i"],["mp","i"],["maxMp","i"],["earth","i"],["water","i"],["fire","i"],["wind","i"]],
+  FriendCardResult: [["cmd","s"],["ok","b"],["message","s"]],
+  FriendCardList: [["friends","A:FriendCardEntry"],["incoming","A:FriendCardEntry"]],
   Flags: [["flags","i"]],
   QuestLog: [["quests","A:QuestEntry"],["available","A:QuestEntry"],["catalog","A:QuestEntry"],["eraNow","s"],["eraGoal","s"],["eraState","s"]],
   StatusSync: [["gold","i"],["maxGold","i"],["fame","i"],["vouchers","i"],["essence","i"],["expX10","i"],["effExpX10","i"],["dropX10","i"],["encX10","i"],["walkX10","i"],["bspeedX10","i"],["era","i"],["eraName","s"],["manors","i"],["clan","i"],["dex","i"],["dexPct","i"],["fruitPct","i"],["fruitMin","i"]],
