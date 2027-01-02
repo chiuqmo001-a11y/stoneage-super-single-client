@@ -14,6 +14,8 @@ export class FriendCardWindow {
   friends: FriendCardEntry[] = [];
   incoming: FriendCardEntry[] = [];
   target = -1;
+  private incomingPage = 0;
+  private friendsPage = 0;
   private host: FriendCardHost;
 
   constructor(host: FriendCardHost) { this.host = host; }
@@ -22,6 +24,8 @@ export class FriendCardWindow {
   toggle() { if (this.open) this.close(); else this.show(); }
   setList(friends: FriendCardEntry[], incoming: FriendCardEntry[]) {
     this.friends = friends ?? []; this.incoming = incoming ?? [];
+    this.incomingPage = Math.min(this.incomingPage, Math.max(0, Math.ceil(this.incoming.length / 3) - 1));
+    this.friendsPage = Math.min(this.friendsPage, Math.max(0, Math.ceil(this.friends.length / 3) - 1));
   }
   frame(rects: [number, number, number, number][]) {
     if (!this.open) return;
@@ -43,7 +47,7 @@ export class FriendCardWindow {
 
     ui.text(x + 18, y + 112, "待處理的交換申請", FONT.YELLOW);
     if (!this.incoming.length) ui.text(x + 28, y + 140, "目前沒有申請", FONT.GRAY);
-    this.incoming.slice(0, 3).forEach((p, i) => {
+    this.incoming.slice(this.incomingPage * 3, this.incomingPage * 3 + 3).forEach((p, i) => {
       const yy = y + 140 + i * 28;
       ui.text(x + 28, yy, p.name, FONT.WHITE);
       ui.text(x + 238, yy, p.online ? "在線" : "離線", p.online ? FONT.GREEN : FONT.GRAY);
@@ -51,13 +55,21 @@ export class FriendCardWindow {
       if (ui.textButton(x + 350, yy, "[拒絕]", FONT.RED, `friend-reject-${p.id}`)) this.host.send("reject", p.id);
     });
 
-    if (this.incoming.length > 3) ui.text(x + 18, y + 226, `另有 ${this.incoming.length - 3} 筆申請未顯示`, FONT.GRAY);
+    if (this.incoming.length > 3) {
+      ui.text(x + 18, y + 226, `${this.incomingPage + 1} / ${Math.ceil(this.incoming.length / 3)}`, FONT.GRAY);
+      if (ui.textButton(x + 238, y + 222, "[上一頁]", this.incomingPage > 0 ? FONT.WHITE : FONT.GRAY, "friend-in-prev") && this.incomingPage > 0) this.incomingPage--;
+      if (ui.textButton(x + 320, y + 222, "[下一頁]", this.incomingPage < Math.ceil(this.incoming.length / 3) - 1 ? FONT.WHITE : FONT.GRAY, "friend-in-next") && this.incomingPage < Math.ceil(this.incoming.length / 3) - 1) this.incomingPage++;
+    }
 
     const fy = y + 292;
     ui.text(x + 18, fy, "我的名片", FONT.YELLOW);
     if (!this.friends.length) ui.text(x + 28, fy + 28, "尚未交換名片", FONT.GRAY);
-    if (this.friends.length > 3) ui.text(x + 18, y + h - 34, `另有 ${this.friends.length - 3} 位好友未顯示`, FONT.GRAY);
-    this.friends.slice(0, 3).forEach((p, i) => {
+    if (this.friends.length > 3) {
+      ui.text(x + 18, y + h - 34, `${this.friendsPage + 1} / ${Math.ceil(this.friends.length / 3)}`, FONT.GRAY);
+      if (ui.textButton(x + 238, y + h - 38, "[上一頁]", this.friendsPage > 0 ? FONT.WHITE : FONT.GRAY, "friend-list-prev") && this.friendsPage > 0) this.friendsPage--;
+      if (ui.textButton(x + 320, y + h - 38, "[下一頁]", this.friendsPage < Math.ceil(this.friends.length / 3) - 1 ? FONT.WHITE : FONT.GRAY, "friend-list-next") && this.friendsPage < Math.ceil(this.friends.length / 3) - 1) this.friendsPage++;
+    }
+    this.friends.slice(this.friendsPage * 3, this.friendsPage * 3 + 3).forEach((p, i) => {
       const yy = fy + 28 + i * 24;
       ui.text(x + 28, yy, p.name, FONT.WHITE);
       ui.text(x + 238, yy, p.online ? "在線" : "離線", p.online ? FONT.GREEN : FONT.GRAY);
