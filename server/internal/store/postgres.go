@@ -31,6 +31,21 @@ CREATE TABLE IF NOT EXISTS dengon (board TEXT NOT NULL, id INTEGER NOT NULL, tex
 CREATE TABLE IF NOT EXISTS mails (id BIGSERIAL PRIMARY KEY, to_char BIGINT NOT NULL, body TEXT NOT NULL, created_at BIGINT NOT NULL);
 CREATE TABLE IF NOT EXISTS families (id INTEGER PRIMARY KEY, data TEXT NOT NULL);
 CREATE TABLE IF NOT EXISTS kv (key TEXT PRIMARY KEY, value TEXT NOT NULL);
+-- Friend-card exchange is stored separately from the legacy AddressBook character field.
+CREATE TABLE IF NOT EXISTS friend_requests (
+ from_char BIGINT NOT NULL REFERENCES characters(id) ON DELETE CASCADE,
+ to_char BIGINT NOT NULL REFERENCES characters(id) ON DELETE CASCADE,
+ created_at BIGINT NOT NULL,
+ PRIMARY KEY(from_char,to_char), CHECK(from_char <> to_char)
+);
+CREATE INDEX IF NOT EXISTS friend_requests_to ON friend_requests(to_char,created_at);
+CREATE TABLE IF NOT EXISTS friends (
+ char_low BIGINT NOT NULL REFERENCES characters(id) ON DELETE CASCADE,
+ char_high BIGINT NOT NULL REFERENCES characters(id) ON DELETE CASCADE,
+ created_at BIGINT NOT NULL,
+ PRIMARY KEY(char_low,char_high), CHECK(char_low < char_high)
+);
+CREATE INDEX IF NOT EXISTS friends_high ON friends(char_high,char_low);
 `;
 
 type postgresStore struct { db *pgDB }
