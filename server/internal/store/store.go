@@ -146,6 +146,8 @@ func (s *sqliteStore) CreateFriendRequest(ctx context.Context, fromID,toID int64
  var exists int
  if err:=s.db.QueryRowContext(ctx,`SELECT count(*) FROM friends WHERE char_low=? AND char_high=?`,lo,hi).Scan(&exists);err!=nil{return err}
  if exists>0{return ErrExists}
+ if err:=s.db.QueryRowContext(ctx,`SELECT count(*) FROM friend_requests WHERE (from_char=? AND to_char=?) OR (from_char=? AND to_char=?)`,fromID,toID,toID,fromID).Scan(&exists);err!=nil{return err}
+ if exists>0{return ErrExists}
  _,err:=s.db.ExecContext(ctx,`INSERT INTO friend_requests(from_char,to_char,created_at) VALUES(?,?,?)`,fromID,toID,time.Now().Unix())
  if err!=nil && isUnique(err){return ErrExists};return err
 }
