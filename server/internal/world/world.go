@@ -548,10 +548,11 @@ func (w *World) FriendCard(charID int, cmd string, target int) {
    var err error;if cmd=="accept"{err=w.db.AcceptFriendRequest(ctx,int64(charID),int64(target))}else{err=w.db.RejectFriendRequest(ctx,int64(charID),int64(target))}
    if err!=nil{fail("找不到這筆交換申請");return}
    e.client.Send(&proto.FriendCardResult{Cmd:cmd,OK:true,Message:map[bool]string{true:"已交換名片",false:"已拒絕交換名片"}[cmd=="accept"]})
-   if other:=w.players[target];other!=nil{other.client.Send(&proto.FriendCardResult{Cmd:"updated",OK:true,Message:e.name+" 已處理你的名片申請"})}
+   if other:=w.players[target];other!=nil{msg:=e.name+" 已接受你的交換名片申請";if cmd=="reject"{msg=e.name+" 已拒絕你的交換名片申請"};other.client.Send(&proto.FriendCardResult{Cmd:"updated",OK:true,Message:msg})}
   case "remove":
    if err:=w.db.RemoveFriend(ctx,int64(charID),int64(target));err!=nil{fail("刪除名片失敗");return}
    e.client.Send(&proto.FriendCardResult{Cmd:cmd,OK:true,Message:"已刪除名片"})
+   if other:=w.players[target];other!=nil{other.client.Send(&proto.FriendCardResult{Cmd:"updated",OK:true,Message:e.name+" 已刪除與你的名片關係"})}
   default: fail("未知的名片操作")
   }
  })
