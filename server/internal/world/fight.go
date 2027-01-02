@@ -803,7 +803,7 @@ func (w *World) buildBattleCmd(e, src *entity, kind string, target, item int, sq
 	case battle.Magic:
 		// lssproto_B 的 "J|装备位|目标"：装备着的道具上的咒术（MAGIC_GetArrayNo），目标要合咒术的种类（MAGIC_isTargetValid）
 		slot, spellID := item, -1
-		if item >= 10000 { slot, spellID = item/10000, item%10000 }
+		if item >= 1000000 { packed := item - 1000000; slot, spellID = packed/10000, packed%10000 }
 		var m *data.Magic
 		var mp int
 		if spellID >= 0 { m, mp = w.equipMagicID(e, slot, spellID) } else { m, mp = w.equipMagic(e, slot) }
