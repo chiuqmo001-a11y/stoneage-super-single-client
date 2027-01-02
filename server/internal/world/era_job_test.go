@@ -100,16 +100,16 @@ func TestProfessionSpecializationIsolatedPerCharacter(t *testing.T) {
 	w.PrivateServer = true
 	w.Do(func() {
 		first := w.players[id]
-		if first == nil || first.char == nil {
+		if first == nil {
 			t.Fatal("測試角色不存在")
 		}
 
 		// Create a second test character with a distinct character ID while
 		// reusing the same test world/database.
 		second := *first
-		secondChar := *first.char
+		secondChar := first.char
 		secondChar.ID = first.char.ID + 1000000
-		second.char = &secondChar
+		second.char = secondChar
 		second.jobSpec, second.jobLoaded = "", false
 
 		w.setJobSpec(first, "wolf")
