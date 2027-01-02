@@ -11,6 +11,19 @@ func TestProfessionSpecializationIndependentOfEraCap(t *testing.T) {
 		if got := w.getEra(e); got != Era40 {
 			t.Fatalf("測試應維持 4.0 封頂，得到紀元 %d", got)
 		}
+		// 4.0 封頂時，職業專精必須在導師清單中可直接點選，而不是 7.0 鎖定列。
+		jobVisible := false
+		for _, row := range w.eraHubRows(e) {
+			if row.name == "职业专精" {
+				jobVisible = true
+				if row.sealed {
+					t.Error("4.0 封頂時職業專精仍被鎖定")
+				}
+			}
+		}
+		if !jobVisible {
+			t.Fatal("4.0 封頂時版本紀元導師沒有顯示職業專精")
+		}
 		if e.inv == nil {
 			t.Fatal("測試角色沒有裝備欄，無法驗證完整人物屬性")
 		}
