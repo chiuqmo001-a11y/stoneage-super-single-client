@@ -29,7 +29,7 @@ export class FriendCardWindow {
   }
   frame(rects: [number, number, number, number][]) {
     if (!this.open) return;
-    const ui = this.host.ui, x = 190, y = 100, w = 420, h = 420;
+    const ui = this.host.ui, x = 190, y = 80, w = 420, h = 448;
     ui.hitBox(x, y, x + w, y + h, "friend-card-window", false);
     ui.box(x, y, x + w, y + h, "#25212b", true);
     ui.box(x + 2, y + 2, x + w - 2, y + h - 2, "#b7a6c8", false);
