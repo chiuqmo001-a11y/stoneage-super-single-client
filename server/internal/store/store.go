@@ -139,8 +139,17 @@ func (s *sqliteStore) FindCharacterByName(ctx context.Context, name string) (Fri
 }
 func (s *sqliteStore) CreateFriendRequest(ctx context.Context, fromID,toID int64) error {
  if fromID==toID { return ErrNotFound }
- if _,err:=s.db.ExecContext(ctx,`INSERT INTO friend_requests(from_char,to_char,created_at) SELECT ?,?,?,strftime('%s','now') WHERE EXISTS(SELECT 1 FROM characters WHERE id=? AND deleted=0) AND EXISTS(SELECT 1 FROM characters WHERE id=? AND deleted=0) AND NOT EXISTS(SELECT 1 FROM friends WHERE char_low=min(?,?) AND char_high=max(?,?))`,fromID,toID,fromID,toID,fromID,toID,fromID,toID); err!=nil { return err }; return nil
+ var count int
+ if err:=s.db.QueryRowContext(ctx,`SELECT count(*) FROM characters WHERE deleted=0 AND id IN (?,?)`,fromID,toID).Scan(&count);err!=nil{return err}
+ if count!=2{return ErrNotFound}
+ lo,hi:=fromID,toID;if lo>hi{lo,hi=hi,lo}
+ var exists int
+ if err:=s.db.QueryRowContext(ctx,`SELECT count(*) FROM friends WHERE char_low=? AND char_high=?`,lo,hi).Scan(&exists);err!=nil{return err}
+ if exists>0{return ErrExists}
+ _,err:=s.db.ExecContext(ctx,`INSERT INTO friend_requests(from_char,to_char,created_at) VALUES(?,?,?)`,fromID,toID,time.Now().Unix())
+ if err!=nil && isUnique(err){return ErrExists};return err
 }
+
 func (s *sqliteStore) IncomingFriendRequests(ctx context.Context,id int64)([]FriendCard,error){
  rows,err:=s.db.QueryContext(ctx,`SELECT c.id,c.name FROM friend_requests r JOIN characters c ON c.id=r.from_char WHERE r.to_char=? AND c.deleted=0 ORDER BY r.created_at`,id); if err!=nil{return nil,err}; defer rows.Close()
  out:=[]FriendCard{}; for rows.Next(){var f FriendCard;if err=rows.Scan(&f.ID,&f.Name);err!=nil{return nil,err};out=append(out,f)};return out,rows.Err()
