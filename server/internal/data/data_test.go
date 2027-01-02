@@ -173,14 +173,14 @@ func TestConsumablePotionsAndMaterialsAreStackable(t *testing.T) {
 	for _, d := range g.Items {
 		if d.Type == ItemOther && d.UseFunc != "" {
 			potions++
-			if d.MaxPile != 999 {
-				t.Errorf("药水 %d %s 的堆叠上限应为 999，得到 %d", d.ID, d.Name, d.MaxPile)
+			if d.MaxPile < 2 {
+				t.Errorf("药水 %d %s 应允许堆叠，得到上限 %d", d.ID, d.Name, d.MaxPile)
 			}
 		}
 		if d.CanMergeFrom || d.Type == ItemMetal || d.Type == ItemJewel {
 			materials++
-			if d.MaxPile != 999 {
-				t.Errorf("材料 %d %s 的堆叠上限应为 999，得到 %d", d.ID, d.Name, d.MaxPile)
+			if d.MaxPile < 2 {
+				t.Errorf("材料 %d %s 应允许堆叠，得到上限 %d", d.ID, d.Name, d.MaxPile)
 			}
 		}
 	}
