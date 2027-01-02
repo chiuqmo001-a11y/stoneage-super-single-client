@@ -105,6 +105,18 @@ type BattleFighter struct {
 	FallSprite int    `json:"fallSprite,omitempty"`
 }
 
+type MagicOption struct {
+	ID int `json:"id,omitempty"`
+	Name string `json:"name,omitempty"`
+	Memo string `json:"memo,omitempty"`
+	MP int `json:"mp,omitempty"`
+	Field int `json:"field,omitempty"`
+	Target int `json:"target,omitempty"`
+	Dead bool `json:"dead,omitempty"`
+	Func string `json:"func,omitempty"`
+	Option string `json:"option,omitempty"`
+}
+
 type InvItem struct {
 	Slot        int    `json:"slot,omitempty"`
 	ID          int    `json:"id,omitempty"`
@@ -128,6 +140,7 @@ type InvItem struct {
 	MagicDead   bool   `json:"magicDead,omitempty"`
 	MagicFunc   string `json:"magicFunc,omitempty"`
 	MagicOption string `json:"magicOption,omitempty"`
+	MagicOptions []MagicOption `json:"magicOptions,omitempty"`
 	Flags       int    `json:"flags,omitempty"`
 	Alch        string `json:"alch,omitempty"`
 	Merged      bool   `json:"merged,omitempty"`
