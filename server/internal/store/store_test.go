@@ -77,6 +77,8 @@ func TestFriendCardExchange(t *testing.T) {
  if err != nil || found.ID != cb.ID { t.Fatalf("角色名称查询失败：%+v %v", found, err) }
  if err := s.CreateFriendRequest(ctx, ca.ID, cb.ID); err != nil { t.Fatal(err) }
  if err := s.CreateFriendRequest(ctx, ca.ID, cb.ID); !errors.Is(err, ErrExists) { t.Fatalf("重复申请应拒绝：%v", err) }
+ if err := s.CreateFriendRequest(ctx, cb.ID, ca.ID); !errors.Is(err, ErrExists) { t.Fatalf("反向重複申請也應拒絕：%v", err) }
+ if err := s.CreateFriendRequest(ctx, ca.ID, ca.ID); !errors.Is(err, ErrNotFound) { t.Fatalf("不應允許向自己交換名片：%v", err) }
  incoming, err := s.IncomingFriendRequests(ctx, cb.ID)
  if err != nil || len(incoming) != 1 || incoming[0].ID != ca.ID { t.Fatalf("收件申请错误：%+v %v", incoming, err) }
  if friends, err := s.ListFriends(ctx, ca.ID); err != nil || len(friends) != 0 { t.Fatalf("接受前不应有名片：%+v %v", friends, err) }
