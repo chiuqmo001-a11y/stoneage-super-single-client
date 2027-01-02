@@ -1192,7 +1192,7 @@ class FieldScreen implements Screen {
     // 地上的东西与人物：滑鼠停着时显示名字/家族/转生/等级，人物按官方转生次数着色；别的玩家不显示耐久力与气（原版 mouse.cpp）。
     // 滑鼠停在窗口（含窗口的空白处）或对话框上时，不显示窗口后面的人
     const hov = !modal && !ui.overUi() ? f.actorAt(mouse.x, mouse.y) : null;
-    if (!this.menus.friendCard.open && hov?.kind === "player" && hov !== f.self) this.menus.setFriendTarget(hov.id);
+    if (hov?.kind === "player" && hov !== f.self) this.menus.setFriendTarget(hov.id);
     if (hov && (hov.kind === "item" || hov.kind === "gold")) ui.bottomLine = hov.name;
     else if (hov && hov.kind === "pet") ui.bottomLine = `${hov.name}  Lv：${hov.level}`;
     else if (hov && hov.kind === "npc" && hov.name) {
