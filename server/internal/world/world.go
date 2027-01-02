@@ -531,11 +531,12 @@ func (w *World) FriendCard(charID int, cmd string, target int) {
   switch cmd {
   case "request":
    if target==charID { fail("不能與自己交換名片");return }
-   if w.players[target]==nil { fail("請從目前地圖選擇在線玩家");return }
+   other:=w.players[target]
+   if other==nil || other.floor!=e.floor || !e.visible[target] { fail("請選擇目前視野內的在線玩家");return }
    if err:=w.db.CreateFriendRequest(ctx,int64(charID),int64(target));err!=nil {
     if errors.Is(err,store.ErrExists){fail("已經是名片好友或申請已送出")}else{fail("送出交換名片申請失敗")};return
    }
-   w.players[target].client.Send(&proto.FriendCardResult{Cmd:"incoming",OK:true,Message:e.name+" 向你提出交換名片"})
+   other.client.Send(&proto.FriendCardResult{Cmd:"incoming",OK:true,Message:e.name+" 向你提出交換名片"})
    e.client.Send(&proto.FriendCardResult{Cmd:cmd,OK:true,Message:"已送出交換名片申請"})
   case "list":
    friends,err:=w.db.ListFriends(ctx,int64(charID));if err!=nil{fail("讀取名片簿失敗");return}
